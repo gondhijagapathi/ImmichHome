@@ -24,8 +24,8 @@ android {
         applicationId = "com.jagapathi.immichhome"
         minSdk = 28
         targetSdk = 37
-        versionCode = 5
-        versionName = "3.0.1"
+        versionCode = 6
+        versionName = "3.1.0"
 
         buildConfigField("boolean", "ENABLE_UPDATE_CHECK", enableUpdateCheck.toString())
     }
