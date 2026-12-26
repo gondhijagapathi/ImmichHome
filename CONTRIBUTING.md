@@ -1,22 +1,22 @@
-# Contributing to ImmichTV
+# Contributing to ImmichHome
 
-Thanks for your interest in contributing to ImmichTV! Bug reports, translations, documentation improvements, and pull requests are all welcome.
+Thanks for your interest in contributing to ImmichHome! Bug reports, translations, documentation improvements, and pull requests are all welcome.
 
 Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before participating. For security vulnerabilities, please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
 
 ## Design principles
 
-Before proposing a large feature, keep ImmichTV's core principles in mind:
+Before proposing a large feature, keep ImmichHome's core principles in mind:
 
-- **Strictly read-only by default:** Outside of signing in and out, ImmichTV only reads from the user's Immich server. It never uploads, modifies, or deletes media on the server.
+- **Strictly read-only by default:** Outside of signing in and out, ImmichHome only reads from the user's Immich server. It never uploads, modifies, or deletes media on the server.
 - **TV remote first:** Every flow must be fully operable with a standard 5-way D-pad + Back remote (no touch assumptions, no focus traps, clear focus highlights, predictable Back navigation).
 - **Smooth on modest TV hardware:** Avoid heavy main-thread work, unnecessary recompositions, or unbounded allocations when scrolling large photo libraries.
 - **Privacy and FOSS purity:** Talk only to the user's configured Immich server (plus opt-in manual update checks on GitHub builds). Do not add analytics, ads, crash-reporting trackers, or proprietary Google Play Services / Firebase dependencies.
 
 ## Ways to contribute
 
-- **Report bugs:** Use the [Bug Report](https://github.com/gondhijagapathi/ImmichTV/issues/new?template=bug_report.yml) form and include your TV model, Android TV / Fire OS version, Immich server version, auth method, and reproduction steps.
-- **Propose features:** Open a [Feature Request](https://github.com/gondhijagapathi/ImmichTV/issues/new?template=feature_request.yml) first before starting large changes so we can agree on scope and UX.
+- **Report bugs:** Use the [Bug Report](https://github.com/gondhijagapathi/ImmichHome/issues/new?template=bug_report.yml) form and include your TV model, Android TV / Fire OS version, Immich server version, auth method, and reproduction steps.
+- **Propose features:** Open a [Feature Request](https://github.com/gondhijagapathi/ImmichHome/issues/new?template=feature_request.yml) first before starting large changes so we can agree on scope and UX.
 - **Translate the app:** All user-facing strings live in [`app/src/main/res/values/strings.xml`](app/src/main/res/values/strings.xml). Add a locale file such as `app/src/main/res/values-de/strings.xml` (or `values-es/`, `values-fr/`, etc.) and optionally add localized store metadata under `fastlane/metadata/android/<locale>/`.
 - **Submit code or docs:** Follow the local setup and PR checklist below.
 
@@ -37,10 +37,11 @@ Before proposing a large feature, keep ImmichTV's core principles in mind:
 ./gradlew assembleRelease      # Verify R8 shrinking and release packaging (unsigned without signing secrets)
 ```
 
-To build a store/FOSS APK with the manual GitHub Releases update-check UI disabled:
+To build a store/FOSS APK or Google Play App Bundle with the manual GitHub Releases update-check UI disabled:
 
 ```sh
-./gradlew assembleRelease -Pimmichtv.enableUpdateCheck=false
+./gradlew assembleRelease -Pimmichhome.enableUpdateCheck=false
+./gradlew bundleRelease -Pimmichhome.enableUpdateCheck=false
 ```
 
 ### Testing without a live Immich server
@@ -72,4 +73,4 @@ Focus and scrolling on Android TV behave differently from phones:
 
 ## License
 
-By contributing to ImmichTV, you agree that your contributions will be licensed under the [MIT License](LICENSE).
+By contributing to ImmichHome, you agree that your contributions will be licensed under the [MIT License](LICENSE).

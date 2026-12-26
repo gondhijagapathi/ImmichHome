@@ -1,6 +1,6 @@
-ImmichTV is an unofficial, open-source Android TV client for browsing your self-hosted Immich photo and video library from the couch. Built specifically for TV remotes with smooth D-pad navigation, even on modest TV hardware.
+ImmichHome is an unofficial, open-source Android TV client for browsing your self-hosted Immich photo and video library from the couch. Built specifically for TV remotes with smooth D-pad navigation, even on modest TV hardware.
 
-Outside of signing in and out, ImmichTV is strictly read-only: it never uploads, edits, or deletes anything on your server. There are no ads, analytics, or telemetry.
+Outside of signing in and out, ImmichHome is strictly read-only: it never uploads, edits, or deletes anything on your server. There are no ads, analytics, or telemetry.
 
 Key features:
 - Timeline and Memories: Browse your full library newest-first grouped by day, including partner-shared photos and stack covers, with an "On This Day" Memories strip on Home.
@@ -16,4 +16,4 @@ Requirements:
 - Android TV or Google TV running Android 9 (API 28) or later.
 - A reachable self-hosted Immich server (targets the Immich v4 API with fallbacks for older servers).
 
-ImmichTV is an independent community project and is not affiliated with or endorsed by the Immich project.
+ImmichHome is an independent community project and is not affiliated with or endorsed by the Immich project.
