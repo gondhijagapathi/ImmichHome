@@ -1,4 +1,4 @@
 <resources>
 
-    <style name="Theme.ImmichTV" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.ImmichHome" parent="android:Theme.Material.NoActionBar" />
 </resources>

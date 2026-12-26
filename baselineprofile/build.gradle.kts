@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.jagapathi.immichtv.baselineprofile"
+    namespace = "com.jagapathi.immichhome.baselineprofile"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2

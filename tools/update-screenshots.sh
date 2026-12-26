@@ -6,10 +6,10 @@ set -euo pipefail
 # demo photo library (--seed 16).
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PHOTOS_DIR="${IMMICHTV_DEMO_PHOTOS:-$HOME/.cache/mock-immich-server/demo-photos}"
-OUTPUT_DIR="${IMMICHTV_SCREENSHOTS_DIR:-$ROOT_DIR/docs/screenshots}"
-SEED="${IMMICHTV_DEMO_SEED:-16}"
-PORT="${IMMICHTV_MOCK_PORT:-}"
+PHOTOS_DIR="${IMMICHHOME_DEMO_PHOTOS:-$HOME/.cache/mock-immich-server/demo-photos}"
+OUTPUT_DIR="${IMMICHHOME_SCREENSHOTS_DIR:-$ROOT_DIR/docs/screenshots}"
+SEED="${IMMICHHOME_DEMO_SEED:-16}"
+PORT="${IMMICHHOME_MOCK_PORT:-}"
 
 if ! command -v magick >/dev/null 2>&1; then
     echo "Error: ImageMagick 7 ('magick') is required by mock-immich-server." >&2
@@ -63,10 +63,10 @@ fi
 echo "Rendering screenshots into $OUTPUT_DIR..."
 cd "$ROOT_DIR"
 ./gradlew :app:testDebugUnitTest \
-    --tests "com.jagapathi.immichtv.screenshots.ReadmeScreenshotGenerator" \
-    -Dimmichtv.generateScreenshots=true \
-    -Dimmichtv.screenshots.serverUrl="http://127.0.0.1:$PORT" \
-    -Dimmichtv.screenshots.outputDir="$OUTPUT_DIR" \
+    --tests "com.jagapathi.immichhome.screenshots.ReadmeScreenshotGenerator" \
+    -Dimmichhome.generateScreenshots=true \
+    -Dimmichhome.screenshots.serverUrl="http://127.0.0.1:$PORT" \
+    -Dimmichhome.screenshots.outputDir="$OUTPUT_DIR" \
     --rerun-tasks
 
 echo "Updated screenshots in $OUTPUT_DIR:"

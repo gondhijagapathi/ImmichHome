@@ -1,16 +1,16 @@
-# ImmichTV
+# ImmichHome
 
 An Android TV app for browsing your [Immich](https://immich.app) photo library from the couch.
 Built for the remote: everything works with a D-pad, and the timeline stays smooth on modest TV
 hardware.
 
-[![CI](https://github.com/gondhijagapathi/ImmichTV/actions/workflows/ci.yml/badge.svg)](https://github.com/gondhijagapathi/ImmichTV/actions/workflows/ci.yml)
-[![Latest Release](https://img.shields.io/github/v/release/gondhijagapathi/ImmichTV)](https://github.com/gondhijagapathi/ImmichTV/releases/latest)
+[![CI](https://github.com/gondhijagapathi/ImmichHome/actions/workflows/ci.yml/badge.svg)](https://github.com/gondhijagapathi/ImmichHome/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/gondhijagapathi/ImmichHome)](https://github.com/gondhijagapathi/ImmichHome/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Android TV 9+](https://img.shields.io/badge/Android%20TV-9%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 
-> ImmichTV is an unofficial, community-made client. It is not affiliated with or endorsed by the
+> ImmichHome is an unofficial, community-made client. It is not affiliated with or endorsed by the
 > Immich project. Outside of signing in and out, it only reads from your server: it never uploads,
 > edits or deletes anything.
 
@@ -87,10 +87,10 @@ CC0 photos from <a href="https://stocksnap.io">StockSnap</a>.</sub>
 
 ## Install
 
-Download the APK from the [latest release](https://github.com/gondhijagapathi/ImmichTV/releases/latest)
+Download the APK from the [latest release](https://github.com/gondhijagapathi/ImmichHome/releases/latest)
 and install it onto the TV in any of these ways:
 
-- **Obtainium:** Add `https://github.com/gondhijagapathi/ImmichTV` in [Obtainium](https://obtainium.imranr.dev) to track GitHub Releases and verify APK updates automatically.
+- **Obtainium:** Add `https://github.com/gondhijagapathi/ImmichHome` in [Obtainium](https://obtainium.imranr.dev) to track GitHub Releases and verify APK updates automatically.
 - **On the TV:** copy the APK over on a USB drive or with a file-transfer app, open it in a file
   manager, and allow that app to install apps when Android asks.
 - **From a computer:** with
@@ -99,7 +99,7 @@ and install it onto the TV in any of these ways:
 
   ```sh
   adb connect <tv-ip-address>
-  adb install ImmichTV-3.0.1.apk
+  adb install ImmichHome-3.0.1.apk
   ```
 
 To update, install a newer release the same way (or check **Settings → Server & About → Check for
@@ -110,24 +110,24 @@ Release APKs (v3.0+) are signed with a certificate whose SHA-256 fingerprint is
 
 To build it yourself instead, see [Development](#development).
 
-### Setting ImmichTV as the TV screensaver
+### Setting ImmichHome as the TV screensaver
 
-First enable the screensaver for your profile under **Settings → Screensaver** in ImmichTV, then
-select **ImmichTV** in **Android TV Settings → Device Preferences → Screen saver**.
+First enable the screensaver for your profile under **Settings → Screensaver** in ImmichHome, then
+select **ImmichHome** in **Android TV Settings → Device Preferences → Screen saver**.
 
 Some Google TV and Amazon Fire TV devices hide third-party screensavers from the system menu. On
-those devices you can activate ImmichTV over ADB:
+those devices you can activate ImmichHome over ADB:
 
 ```sh
 adb connect <tv-ip-address>
 # Amazon Fire TV only (disable Amazon Ambient Experience, then reboot before running the next command):
 # adb shell settings put secure amazon_ambient_enabled 0
-adb shell settings put secure screensaver_components com.jagapathi.immichtv/.screensaver.ImmichDreamService
+adb shell settings put secure screensaver_components com.jagapathi.immichhome/.screensaver.ImmichDreamService
 ```
 
 ## Logging in
 
-Open ImmichTV and choose any of these ways to connect:
+Open ImmichHome and choose any of these ways to connect:
 
 - **Sign in from your phone (QR):** select **Sign in from phone** to start a temporary local Wi-Fi
   pairing page on the TV. Scan the QR code (or open the shown LAN URL + 6-digit code) on your phone
@@ -142,7 +142,7 @@ Open ImmichTV and choose any of these ways to connect:
   in (or edit them later in **Settings → Profile**).
 
 When signing in with email & password, your password is sent only once to `POST /api/auth/login`
-and is never saved on the TV; ImmichTV stores only the returned session token. To add or switch
+and is never saved on the TV; ImmichHome stores only the returned session token. To add or switch
 profiles, or to sign out, select your profile picture in the top right. Signing out deletes local
 credentials and clears cached photos; session-token profiles are also revoked on the server, while
 API keys can be revoked at any time under **Account Settings → API Keys**. When two or more
@@ -152,7 +152,7 @@ on the picker (and reset a forgotten PIN by signing in again as the same Immich 
 
 ### Scoped API key permissions
 
-Because ImmichTV only reads from your server, you can create a least-privilege, read-only API key
+Because ImmichHome only reads from your server, you can create a least-privilege, read-only API key
 in Immich under **Account Settings → API Keys** with just these permissions:
 
 | Permission | Required | Used for |
@@ -166,7 +166,7 @@ in Immich under **Account Settings → API Keys** with just these permissions:
 | `person.statistics` | Yes | Item counts on person pages |
 | `memory.read` | Yes | "On This Day" Memories strip on Home |
 | `stack.read` | Yes | Stack filmstrip browsing in the full-screen viewer |
-| `asset.download` | Optional | Only needed when **4K / Fullsize** display quality redirects to the original asset (otherwise ImmichTV automatically falls back to the preview) |
+| `asset.download` | Optional | Only needed when **4K / Fullsize** display quality redirects to the original asset (otherwise ImmichHome automatically falls back to the preview) |
 | `server.about` | Optional | Diagnostics server-version fallback on older servers without `/api/server/version` |
 
 No write, upload, share, or delete permissions are ever requested or used.
@@ -196,7 +196,7 @@ No write, upload, share, or delete permissions are ever requested or used.
 
 ## Privacy and security
 
-- **Your server only (plus opt-in update checks):** ImmichTV talks only to your configured Immich
+- **Your server only (plus opt-in update checks):** ImmichHome talks only to your configured Immich
   server — there are no analytics, ads, or telemetry. Checking for app updates under **Settings →
   Server & About** is strictly manual and makes a single unauthenticated request to the public
   GitHub Releases API only when you ask for it.
@@ -233,8 +233,9 @@ No write, upload, share, or delete permissions are ever requested or used.
 ./gradlew lintDebug            # run Android Lint
 ```
 
-For store or F-Droid builds where the manual GitHub Releases update-check UI should be hidden, pass
-`-Pimmichtv.enableUpdateCheck=false` (or set `IMMICHTV_ENABLE_UPDATE_CHECK=false`). Release APKs
+For Google Play or F-Droid builds where the manual GitHub Releases update-check UI should be hidden,
+pass `-Pimmichhome.enableUpdateCheck=false` (or set `IMMICHHOME_ENABLE_UPDATE_CHECK=false`), e.g.
+`./gradlew bundleRelease -Pimmichhome.enableUpdateCheck=false` for a Play Store App Bundle (`.aab`). Release APKs
 omit Google's encrypted `dependenciesInfo` signing block (`includeInApk = false`,
 `includeInBundle = false`) for clean reproducible builds and F-Droid / IzzyOnDroid verification.
 
@@ -243,7 +244,7 @@ other. Uninstall the one that's there first.
 
 ### Baseline Profiles & startup benchmarks
 
-ImmichTV bundles a Baseline & Startup Profile under `app/src/main/baselineProfiles/` and uses
+ImmichHome bundles a Baseline & Startup Profile under `app/src/main/baselineProfiles/` and uses
 `androidx.profileinstaller` so even sideloaded APKs benefit from AOT-compiled startup and scrolling
 paths. To regenerate profiles or measure cold startup on a connected Android TV device or emulator:
 
@@ -293,7 +294,7 @@ write-only):
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, update [`CHANGELOG.md`](CHANGELOG.md),
    add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, and merge to `main`.
 2. Push a matching tag (`git tag v3.0 && git push origin v3.0`) or trigger **Actions → Release →
-   Run workflow**. The workflow runs tests and lint, builds and signs `ImmichTV-<version>.apk`,
+   Run workflow**. The workflow runs tests and lint, builds and signs `ImmichHome-<version>.apk`,
    verifies the signature with `apksigner`, computes the APK and certificate SHA-256 digests, and
    uploads the APK to the GitHub Release.
 
@@ -302,24 +303,24 @@ write-only):
 Gradle also reads local signing properties from `~/.gradle/gradle.properties`:
 
 ```properties
-immichtv.release.storeFile=/path/to/release.keystore
-immichtv.release.storePassword=...
-immichtv.release.keyAlias=...
+immichhome.release.storeFile=/path/to/release.keystore
+immichhome.release.storePassword=...
+immichhome.release.keyAlias=...
 ```
 
-Without them (and without `IMMICHTV_RELEASE_*` environment variables), `assembleRelease` makes an
+Without them (and without `IMMICHHOME_RELEASE_*` environment variables), `assembleRelease` makes an
 unsigned APK. With them:
 
 ```sh
 ./gradlew assembleRelease
-cp app/build/outputs/apk/release/app-release.apk ImmichTV-3.0.apk
-gh release create v3.0 ImmichTV-3.0.apk --generate-notes
+cp app/build/outputs/apk/release/app-release.apk ImmichHome-3.0.apk
+gh release create v3.0 ImmichHome-3.0.apk --generate-notes
 ```
 
 ### Project layout
 
 ```
-app/src/main/java/com/jagapathi/immichtv/
+app/src/main/java/com/jagapathi/immichhome/
 ├── data/         Encrypted settings storage (DataStore + Keystore), session & cache managers
 ├── di/           Hilt modules: HTTP clients, image loader, video player, discovery, pairing
 ├── model/        Immich API DTOs, credentials, auth methods, and profiles
@@ -340,7 +341,7 @@ baselineprofile/  Macrobenchmark Baseline & Startup Profile generator and startu
 fastlane/         Store descriptions, changelogs, and screenshots for F-Droid, IzzyOnDroid, and Google Play
 tools/
 ├── mock-immich-server/   Fake Immich server for development and screenshots
-├── app-art/              Generates the launcher icon and TV banner from Immich's logo
+├── app-art/              Generates the original launcher icon, monochrome icon, and TV banner
 └── update-screenshots.sh Regenerates docs/ and fastlane/ screenshots headlessly via Robolectric & mock server
 ```
 
@@ -364,7 +365,7 @@ Bug reports, translations, ideas, and pull requests are welcome! See
 [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines, our
 [Code of Conduct](CODE_OF_CONDUCT.md), and [CHANGELOG.md](CHANGELOG.md) for release history.
 
-- **Found a bug?** Use the [Bug Report](https://github.com/gondhijagapathi/ImmichTV/issues/new?template=bug_report.yml)
+- **Found a bug?** Use the [Bug Report](https://github.com/gondhijagapathi/ImmichHome/issues/new?template=bug_report.yml)
   template with your TV model, Android version, Immich server version, and reproduction steps.
 - **Found a security issue?** Please report it privately as described in [SECURITY.md](SECURITY.md).
 - **Sending a pull request?** Keep it to one change, add or update unit and Robolectric UI tests
@@ -375,7 +376,7 @@ Bug reports, translations, ideas, and pull requests are welcome! See
 ## Acknowledgements
 
 - [Immich](https://github.com/immich-app/immich), the self-hosted photo and video platform this
-  app is a client for. The launcher icon and TV banner are derived from Immich's logo.
+  app is a client for.
 - [ThumbHash](https://github.com/evanw/thumbhash) by Evan Wallace. The placeholder decoder is
   ported from its MIT-licensed reference implementation.
 - [StockSnap](https://stocksnap.io) and its photographers, for the CC0 photos in the screenshots.

@@ -28,6 +28,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ImmichTV"
+rootProject.name = "ImmichHome"
 include(":app")
 include(":baselineprofile")

@@ -8,20 +8,20 @@ plugins {
 }
 
 android {
-    namespace = "com.jagapathi.immichtv"
+    namespace = "com.jagapathi.immichhome"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
         }
     }
 
-    val enableUpdateCheck = providers.gradleProperty("immichtv.enableUpdateCheck")
-        .orElse(providers.environmentVariable("IMMICHTV_ENABLE_UPDATE_CHECK"))
+    val enableUpdateCheck = providers.gradleProperty("immichhome.enableUpdateCheck")
+        .orElse(providers.environmentVariable("IMMICHHOME_ENABLE_UPDATE_CHECK"))
         .map { !it.equals("false", ignoreCase = true) }
         .getOrElse(true)
 
     defaultConfig {
-        applicationId = "com.jagapathi.immichtv"
+        applicationId = "com.jagapathi.immichhome"
         minSdk = 28
         targetSdk = 37
         versionCode = 5
@@ -38,25 +38,25 @@ android {
     }
 
     // The release key is kept out of the repository. It can be configured via Gradle properties
-    // (e.g. in ~/.gradle/gradle.properties) or IMMICHTV_RELEASE_* environment variables in CI.
+    // (e.g. in ~/.gradle/gradle.properties) or IMMICHHOME_RELEASE_* environment variables in CI.
     // Without them the release build is left unsigned.
-    val releaseStoreFile = providers.gradleProperty("immichtv.release.storeFile")
-        .orElse(providers.environmentVariable("IMMICHTV_RELEASE_STORE_FILE"))
+    val releaseStoreFile = providers.gradleProperty("immichhome.release.storeFile")
+        .orElse(providers.environmentVariable("IMMICHHOME_RELEASE_STORE_FILE"))
         .orNull
         ?.takeIf { it.isNotBlank() }
     signingConfigs {
         if (releaseStoreFile != null) {
             create("release") {
                 storeFile = file(releaseStoreFile)
-                storePassword = providers.gradleProperty("immichtv.release.storePassword")
-                    .orElse(providers.environmentVariable("IMMICHTV_RELEASE_STORE_PASSWORD"))
+                storePassword = providers.gradleProperty("immichhome.release.storePassword")
+                    .orElse(providers.environmentVariable("IMMICHHOME_RELEASE_STORE_PASSWORD"))
                     .get()
-                keyAlias = providers.gradleProperty("immichtv.release.keyAlias")
-                    .orElse(providers.environmentVariable("IMMICHTV_RELEASE_KEY_ALIAS"))
+                keyAlias = providers.gradleProperty("immichhome.release.keyAlias")
+                    .orElse(providers.environmentVariable("IMMICHHOME_RELEASE_KEY_ALIAS"))
                     .get()
                 // A PKCS12 keystore has one password for the store and its keys; allow an override for JKS.
-                keyPassword = providers.gradleProperty("immichtv.release.keyPassword")
-                    .orElse(providers.environmentVariable("IMMICHTV_RELEASE_KEY_PASSWORD"))
+                keyPassword = providers.gradleProperty("immichhome.release.keyPassword")
+                    .orElse(providers.environmentVariable("IMMICHHOME_RELEASE_KEY_PASSWORD"))
                     .orNull
                     ?.takeIf { it.isNotEmpty() }
                     ?: storePassword
@@ -96,9 +96,9 @@ android {
                     )
                 }
                 listOf(
-                    "immichtv.generateScreenshots",
-                    "immichtv.screenshots.serverUrl",
-                    "immichtv.screenshots.outputDir"
+                    "immichhome.generateScreenshots",
+                    "immichhome.screenshots.serverUrl",
+                    "immichhome.screenshots.outputDir"
                 ).forEach { prop ->
                     System.getProperty(prop)?.let { value ->
                         it.systemProperty(prop, value)
