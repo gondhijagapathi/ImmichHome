@@ -280,17 +280,10 @@
     <string name="settings_cache_size">Cached photos &amp; thumbnails</string>
     <string name="settings_cache_clear">Clear photo cache</string>
     <string name="settings_cache_cleared">Photo cache cleared.</string>
-    <string name="settings_app_section">App &amp; updates</string>
-    <string name="settings_app_section_about">App</string>
+    <string name="settings_app_section">App</string>
     <string name="settings_app_version">ImmichHome %1$s (build %2$d)</string>
-    <string name="settings_update_check">Check for updates</string>
-    <string name="settings_update_checking">Checking GitHub releases…</string>
-    <string name="settings_update_up_to_date">You\'re up to date (v%1$s).</string>
-    <string name="settings_update_available">Update available: %1$s</string>
-    <string name="settings_update_error">Couldn\'t check for updates. %1$s</string>
-    <string name="settings_update_show_qr">Show release QR code</string>
-    <string name="settings_update_privacy_hint">Update checks contact GitHub only when you request them.</string>
-    <string name="settings_update_qr_title">Download %1$s</string>
-    <string name="settings_update_qr_subtitle">Scan with your phone or open the release page to download the latest APK.</string>
-    <string name="settings_update_qr_content_description">QR code for the GitHub release download page</string>
+    <string name="settings_source_code">Source code on GitHub</string>
+    <string name="settings_source_code_qr_title">Source code on GitHub</string>
+    <string name="settings_source_code_qr_subtitle">Scan with your phone to view ImmichHome\'s source code, documentation, and issue tracker on GitHub.</string>
+    <string name="settings_source_code_qr_content_description">QR code for the ImmichHome GitHub repository</string>
 </resources>

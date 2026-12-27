@@ -72,8 +72,8 @@ CC0 photos from <a href="https://stocksnap.io">StockSnap</a>.</sub>
 - **Multiple profiles** – sign in with more than one Immich account (on the same server or
   different servers), pick a profile on launch, and optionally protect any profile with a local
   4-digit PIN.
-- **Diagnostics, cache & updates** – test server reachability/latency/version, inspect and clear
-  local photo caches, check for new GitHub releases on demand, and choose Light, Dark, or System
+- **Diagnostics, cache & themes** – test server reachability/latency/version, inspect and clear
+  local photo caches, scan a QR code for the GitHub repository, and choose Light, Dark, or System
   themes.
 
 ## Requirements
@@ -102,8 +102,8 @@ and install it onto the TV in any of these ways:
   adb install ImmichHome-3.1.0.apk
   ```
 
-To update, install a newer release the same way (or check **Settings → Server & About → Check for
-updates** to get a QR code for the latest release page). You stay logged in across upgrades.
+To update a sideloaded build, install a newer release the same way (or use Obtainium). You stay
+logged in across upgrades.
 
 Release APKs (v3.0+) are signed with a certificate whose SHA-256 fingerprint is
 `4E:1D:20:3F:34:1C:C2:8D:1D:64:59:0E:61:63:1E:71:C1:88:CD:A7:72:B7:54:81:CF:B8:0E:F9:5B:64:4F:49`.
@@ -196,10 +196,8 @@ No write, upload, share, or delete permissions are ever requested or used.
 
 ## Privacy and security
 
-- **Your server only (plus opt-in update checks):** ImmichHome talks only to your configured Immich
-  server — there are no analytics, ads, or telemetry. Checking for app updates under **Settings →
-  Server & About** is strictly manual and makes a single unauthenticated request to the public
-  GitHub Releases API only when you ask for it.
+- **Your server only:** ImmichHome talks only to your configured Immich server — there are no ads,
+  analytics, telemetry, or third-party network requests.
 - **Encrypted local storage:** server URLs, session tokens, API keys, custom HTTP headers, and
   optional profile PIN hashes (salted PBKDF2-HMAC-SHA256) are stored encrypted with AES-256-GCM
   using a key held in the Android Keystore that cannot leave the device. Both settings and cached
@@ -216,6 +214,9 @@ No write, upload, share, or delete permissions are ever requested or used.
 - Plain `http://` servers are allowed for LAN-only setups, and user-installed CA certificates on
   the TV are trusted. Prefer `https://` whenever the server is reached over the internet.
 
+See [PRIVACY.md](PRIVACY.md) (hosted at https://gondhijagapathi.github.io/ImmichHome/privacy/) for
+the full Privacy Policy.
+
 ## Development
 
 ### Prerequisites
@@ -231,12 +232,10 @@ No write, upload, share, or delete permissions are ever requested or used.
 ./gradlew installDebug         # build and install on a connected TV or emulator
 ./gradlew testDebugUnitTest    # run unit tests + Robolectric Compose D-pad UI tests
 ./gradlew lintDebug            # run Android Lint
+./gradlew bundleRelease        # build a Google Play Android App Bundle (.aab)
 ```
 
-For Google Play or F-Droid builds where the manual GitHub Releases update-check UI should be hidden,
-pass `-Pimmichhome.enableUpdateCheck=false` (or set `IMMICHHOME_ENABLE_UPDATE_CHECK=false`), e.g.
-`./gradlew bundleRelease -Pimmichhome.enableUpdateCheck=false` for a Play Store App Bundle (`.aab`). Release APKs
-omit Google's encrypted `dependenciesInfo` signing block (`includeInApk = false`,
+Release builds omit Google's encrypted `dependenciesInfo` signing block (`includeInApk = false`,
 `includeInBundle = false`) for clean reproducible builds and F-Droid / IzzyOnDroid verification.
 
 A debug build and a release are signed with different keys, so Android won't install one over the
@@ -324,7 +323,7 @@ app/src/main/java/com/jagapathi/immichhome/
 ├── data/         Encrypted settings storage (DataStore + Keystore), session & cache managers
 ├── di/           Hilt modules: HTTP clients, image loader, video player, discovery, pairing
 ├── model/        Immich API DTOs, credentials, auth methods, and profiles
-├── network/      Immich API client, AuthInterceptor, custom headers, mDNS, QR pairing, diagnostics, updates
+├── network/      Immich API client, AuthInterceptor, custom headers, mDNS, QR pairing, diagnostics
 ├── screensaver/  PIN-safe Android TV DreamService screensaver & isolated feed loader
 ├── ui/
 │   ├── auth/       Sign-in screen (password, API key, custom headers, LAN discovery, QR pairing)
@@ -338,10 +337,10 @@ app/src/main/java/com/jagapathi/immichhome/
 │   └── components/ Shared TV focus, QR rendering, PIN dialogs, custom headers dialog
 └── util/         ThumbHash decoding, monotonic clock, and date serializers
 baselineprofile/  Macrobenchmark Baseline & Startup Profile generator and startup benchmarks
-fastlane/         Store descriptions, changelogs, and screenshots for F-Droid, IzzyOnDroid, and Google Play
+fastlane/         Store copy, changelogs, Play Store graphics (icon, feature graphic, TV banner), and screenshots
 tools/
 ├── mock-immich-server/   Fake Immich server for development and screenshots
-├── app-art/              Generates the original launcher icon, monochrome icon, and TV banner
+├── app-art/              Generates the original launcher icon, TV banner, and Play Store PNG graphics
 └── update-screenshots.sh Regenerates docs/ and fastlane/ screenshots headlessly via Robolectric & mock server
 ```
 

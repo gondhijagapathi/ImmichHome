@@ -36,13 +36,11 @@ import com.jagapathi.immichhome.data.PreferenceRepository
 import com.jagapathi.immichhome.data.ProfileAvatarStore
 import com.jagapathi.immichhome.data.ProfileSessionManager
 import com.jagapathi.immichhome.network.AuthInterceptor
-import com.jagapathi.immichhome.network.GitHubUpdateChecker
 import com.jagapathi.immichhome.network.ImmichApiService
 import com.jagapathi.immichhome.network.LocalPairingServerFactory
 import com.jagapathi.immichhome.network.NsdServerDiscovery
 import com.jagapathi.immichhome.network.PairingServerFactory
 import com.jagapathi.immichhome.network.ServerDiscovery
-import com.jagapathi.immichhome.network.UpdateChecker
 import com.jagapathi.immichhome.ui.video.VideoPlayerFactory
 import com.jagapathi.immichhome.util.MonotonicClock
 import dagger.Module
@@ -167,11 +165,6 @@ object AppModule {
     @Singleton
     fun providePairingServerFactory(clock: MonotonicClock): PairingServerFactory =
         LocalPairingServerFactory(clock = clock)
-
-    @Provides
-    @Singleton
-    fun provideUpdateChecker(okHttpClient: OkHttpClient): UpdateChecker =
-        GitHubUpdateChecker(okHttpClient)
 
     @Provides
     @Singleton
