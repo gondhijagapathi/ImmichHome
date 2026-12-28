@@ -1,4 +1,4 @@
-Initial release of ImmichHome for Android TV.
+Initial release of Slidekick for Android TV.
 - Day-grouped photo timeline with month/year scrubber and ThumbHash placeholders.
 - Full-screen photo and video viewer with remote media key support.
 - Albums (owned and shared) and People tabs with dedicated timelines.

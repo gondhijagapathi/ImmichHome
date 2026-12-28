@@ -1,5 +1,5 @@
 # AOT compilation profile for hot app paths (merged with library baseline profiles and rewritten by R8).
-HSPLcom/jagapathi/immichhome/**;->**(**)**
+HSPLcom/jagapathi/slidekick/**;->**(**)**
 HSPLandroidx/tv/material3/**;->**(**)**
 HSPLandroidx/compose/foundation/lazy/**;->**(**)**
 HSPLandroidx/compose/ui/focus/**;->**(**)**

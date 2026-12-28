@@ -28,6 +28,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ImmichHome"
+rootProject.name = "Slidekick"
 include(":app")
 include(":baselineprofile")

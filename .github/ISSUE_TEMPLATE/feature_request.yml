@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Keep in mind that ImmichHome is strictly read-only on your Immich server by default and designed around TV remote (D-pad) ergonomics.
+        Keep in mind that Slidekick is strictly read-only on your Immich server by default and designed around TV remote (D-pad) ergonomics.
 
   - type: textarea
     id: problem

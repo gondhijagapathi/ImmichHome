@@ -29,7 +29,7 @@ body:
   - type: input
     id: app_version
     attributes:
-      label: ImmichHome version
+      label: Slidekick version
       description: Found under Settings -> Server & About (e.g. 3.0 (build 4))
       placeholder: "3.0 (build 4)"
     validations:

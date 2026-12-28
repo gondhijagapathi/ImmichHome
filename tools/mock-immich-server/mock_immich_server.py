@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-A small stand-in for an Immich server, for trying ImmichHome without a real library.
+A small stand-in for an Immich server, for trying Slidekick without a real library.
 
 It serves a generated library of photos and videos spread over the last few years through the
 parts of the Immich API the app uses (users, people, albums, timeline, thumbnails, video playback).

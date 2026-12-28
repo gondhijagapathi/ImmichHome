@@ -68,7 +68,7 @@ jobs:
 
           echo "version=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "apk_name=ImmichHome-${VERSION_NAME}.apk" >> "$GITHUB_OUTPUT"
+          echo "apk_name=Slidekick-${VERSION_NAME}.apk" >> "$GITHUB_OUTPUT"
           echo "publish=$SHOULD_PUBLISH" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v6
@@ -92,10 +92,10 @@ jobs:
 
       - name: Test, lint, and build signed release APK
         env:
-          IMMICHHOME_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
-          IMMICHHOME_RELEASE_STORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
-          IMMICHHOME_RELEASE_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          IMMICHHOME_RELEASE_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SLIDEKICK_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
+          SLIDEKICK_RELEASE_STORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SLIDEKICK_RELEASE_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SLIDEKICK_RELEASE_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew testDebugUnitTest lintDebug assembleRelease
 
       - name: Verify APK signature and compute checksums
@@ -184,7 +184,7 @@ jobs:
               | gh api -X PATCH "repos/${REPO}/releases/${RELEASE_ID}" --input - > /dev/null
           else
             VERIFY_NOTES=$(printf '\n## Verify the download\n\n- SHA-256 of the APK: `%s`\n- Signing certificate (SHA-256): `%s`\n' "$APK_SHA256" "$CERT_SHA256")
-            FLAGS=(--title "ImmichHome ${VERSION}" --target "$TARGET_COMMITISH" --generate-notes --notes "$VERIFY_NOTES")
+            FLAGS=(--title "Slidekick ${VERSION}" --target "$TARGET_COMMITISH" --generate-notes --notes "$VERIFY_NOTES")
             if [ "$SHOULD_PUBLISH" != "true" ]; then
               FLAGS+=(--draft)
             fi

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.jagapathi.immichhome.baselineprofile"
+    namespace = "com.jagapathi.slidekick.baselineprofile"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2

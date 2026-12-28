@@ -15,12 +15,12 @@ Security fixes are released on the latest minor version line.
 
 Instead, report them privately using GitHub Security Advisories:
 
-- Open a private report at: https://github.com/gondhijagapathi/ImmichHome/security/advisories/new
+- Open a private report at: https://github.com/gondhijagapathi/Slidekick/security/advisories/new
 
 Please include as much of the following as you can:
 
 - A clear description of the vulnerability and potential impact.
-- Steps to reproduce (including ImmichHome version, Android TV / Fire OS version, and relevant settings).
+- Steps to reproduce (including Slidekick version, Android TV / Fire OS version, and relevant settings).
 - Any proof-of-concept details or suggested fixes.
 
 You can expect an acknowledgement within 7 days and coordinated disclosure once a fix is ready.
@@ -37,5 +37,5 @@ Security reports are especially welcome for:
 
 ### Out of scope
 
-- Plaintext `http://` traffic on a local network: ImmichHome intentionally allows `http://` for LAN-only self-hosted servers and trusts user-installed CA certificates on the TV. Use `https://` whenever reaching your Immich server over the internet or untrusted networks.
+- Plaintext `http://` traffic on a local network: Slidekick intentionally allows `http://` for LAN-only self-hosted servers and trusts user-installed CA certificates on the TV. Use `https://` whenever reaching your Immich server over the internet or untrusted networks.
 - Physical access to a TV where a profile has no PIN configured (or where the user explicitly opted into displaying a PIN-locked profile on the screensaver).

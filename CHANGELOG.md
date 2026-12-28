@@ -1,11 +1,13 @@
 # Changelog
 
-All notable changes to ImmichHome are documented in this file.
+All notable changes to Slidekick are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+> **Package ID change:** The next release will be published as **Slidekick** (**Slidekick for Immich** on Google Play, `com.jagapathi.slidekick`). If you previously sideloaded `ImmichHome` (`com.jagapathi.immichhome`) or `ImmichTV` (`com.jagapathi.immichtv`), install `Slidekick` as a separate app and uninstall the older build.
 
 ### Added
 - Offline GitHub repository link and scannable QR code dialog under **Settings → Server & About**.
@@ -13,7 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Privacy Policy (`PRIVACY.md`) and hosted GitHub Pages site (`docs/privacy/index.html`) for Google Play Console.
 
 ### Changed
-- Declared `android.software.leanback` as required in `AndroidManifest.xml` so Google Play distributes ImmichHome exclusively to Android TV devices.
+- Renamed the app, Android `applicationId`, Kotlin packages, Gradle/CI build properties, docs, and store metadata from ImmichHome to **Slidekick** (**Slidekick for Immich** on Google Play, `com.jagapathi.slidekick`).
+- Redesigned the original MIT-licensed launcher icon, Android 13+ monochrome icon, Android TV banner, and Google Play graphics for **Slidekick**.
+- Declared `android.software.leanback` as required in `AndroidManifest.xml` so Google Play distributes Slidekick exclusively to Android TV devices.
 
 ### Removed
 - In-app GitHub Releases update checker and its `immichhome.enableUpdateCheck` build flag.
@@ -88,10 +92,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Owned and shared Albums and People tabs with dedicated photo grids.
 - Read-only API key login via local QR phone pairing or manual entry.
 
-[Unreleased]: https://github.com/gondhijagapathi/ImmichHome/compare/v3.1.0...HEAD
-[3.1.0]: https://github.com/gondhijagapathi/ImmichHome/compare/v3.0.1...v3.1.0
-[3.0.1]: https://github.com/gondhijagapathi/ImmichHome/compare/v3.0...v3.0.1
-[3.0]: https://github.com/gondhijagapathi/ImmichHome/compare/v2.1...v3.0
-[2.1]: https://github.com/gondhijagapathi/ImmichHome/compare/v2.0...v2.1
-[2.0]: https://github.com/gondhijagapathi/ImmichHome/compare/v1.0...v2.0
-[1.0]: https://github.com/gondhijagapathi/ImmichHome/releases/tag/v1.0
+[Unreleased]: https://github.com/gondhijagapathi/Slidekick/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/gondhijagapathi/Slidekick/compare/v3.0.1...v3.1.0
+[3.0.1]: https://github.com/gondhijagapathi/Slidekick/compare/v3.0...v3.0.1
+[3.0]: https://github.com/gondhijagapathi/Slidekick/compare/v2.1...v3.0
+[2.1]: https://github.com/gondhijagapathi/Slidekick/compare/v2.0...v2.1
+[2.0]: https://github.com/gondhijagapathi/Slidekick/compare/v1.0...v2.0
+[1.0]: https://github.com/gondhijagapathi/Slidekick/releases/tag/v1.0
