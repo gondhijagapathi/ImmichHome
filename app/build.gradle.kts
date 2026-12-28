@@ -19,8 +19,8 @@ android {
         applicationId = "com.jagapathi.slidekick"
         minSdk = 28
         targetSdk = 37
-        versionCode = 6
-        versionName = "3.1.0"
+        versionCode = 7
+        versionName = "3.2.0"
     }
 
     // Omit Google's encrypted dependency-tree signing block so APKs are reproducible and pass
