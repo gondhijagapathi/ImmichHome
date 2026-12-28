@@ -76,7 +76,6 @@ import com.jagapathi.immichhome.data.SlideshowPreferences
 import com.jagapathi.immichhome.data.ViewerPreferences
 import com.jagapathi.immichhome.model.AuthMethod
 import com.jagapathi.immichhome.model.UserProfile
-import com.jagapathi.immichhome.network.UpdateCheckResult
 import com.jagapathi.immichhome.screensaver.ScreensaverScreen
 import com.jagapathi.immichhome.ui.components.CustomHeadersDialog
 import com.jagapathi.immichhome.ui.components.PinEntryDialog
@@ -124,21 +123,20 @@ fun SettingsScreen(
     val cacheSizeBytes by viewModel.cacheSizeBytes.collectAsStateWithLifecycle()
     val isClearingCache by viewModel.isClearingCache.collectAsStateWithLifecycle()
     val cacheStatusRes by viewModel.cacheStatusRes.collectAsStateWithLifecycle()
-    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
     var showCustomHeadersDialog by remember { mutableStateOf(false) }
-    var updateQrInfo by remember { mutableStateOf<UpdateCheckResult.UpdateAvailable?>(null) }
+    var showSourceCodeDialog by remember { mutableStateOf(false) }
 
     val categoryFocusRequesters = remember { SettingsCategory.entries.associateWith { FocusRequester() } }
     val primaryPinActionFocus = remember { FocusRequester() }
     val customHeadersButtonFocus = remember { FocusRequester() }
     val previewButtonFocus = remember { FocusRequester() }
-    val updateQrButtonFocus = remember { FocusRequester() }
+    val sourceCodeButtonFocus = remember { FocusRequester() }
     var previousHasPin by remember { mutableStateOf(activeProfile?.hasPin) }
     var pendingPinRefocus by remember { mutableStateOf(false) }
     var hadScreensaverPreview by remember { mutableStateOf(false) }
     var hadCustomHeadersDialog by remember { mutableStateOf(false) }
-    var hadUpdateQrDialog by remember { mutableStateOf(false) }
+    var hadSourceCodeDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { categoryFocusRequesters.getValue(selectedCategory).tryRequestFocus() }
     LaunchedEffect(selectedCategory) {
@@ -147,7 +145,7 @@ fun SettingsScreen(
         }
     }
     BackHandler(
-        enabled = screensaverPreview == null && !showCustomHeadersDialog && updateQrInfo == null,
+        enabled = screensaverPreview == null && !showCustomHeadersDialog && !showSourceCodeDialog,
         onBack = onBackClick
     )
 
@@ -180,15 +178,15 @@ fun SettingsScreen(
         }
     }
 
-    LaunchedEffect(updateQrInfo, selectedCategory) {
-        if (updateQrInfo != null) {
-            hadUpdateQrDialog = true
-        } else if (hadUpdateQrDialog) {
-            hadUpdateQrDialog = false
+    LaunchedEffect(showSourceCodeDialog, selectedCategory) {
+        if (showSourceCodeDialog) {
+            hadSourceCodeDialog = true
+        } else if (hadSourceCodeDialog) {
+            hadSourceCodeDialog = false
             if (selectedCategory == SettingsCategory.About) {
-                if (!updateQrButtonFocus.tryRequestFocus()) {
+                if (!sourceCodeButtonFocus.tryRequestFocus()) {
                     withFrameNanos { }
-                    updateQrButtonFocus.tryRequestFocus()
+                    sourceCodeButtonFocus.tryRequestFocus()
                 }
             }
         }
@@ -332,13 +330,11 @@ fun SettingsScreen(
                         cacheStatusRes = cacheStatusRes,
                         appVersionName = viewModel.appVersionName,
                         appVersionCode = viewModel.appVersionCode,
-                        isUpdateCheckEnabled = viewModel.isUpdateCheckEnabled,
-                        updateState = updateState,
-                        updateQrButtonFocus = updateQrButtonFocus,
+                        sourceCodeUrl = viewModel.sourceCodeUrl,
+                        sourceCodeButtonFocus = sourceCodeButtonFocus,
                         onTestConnection = viewModel::runConnectionDiagnostics,
                         onClearCache = viewModel::clearPhotoCache,
-                        onCheckForUpdates = viewModel::checkForUpdates,
-                        onShowUpdateQr = { updateQrInfo = it }
+                        onShowSourceCodeQr = { showSourceCodeDialog = true }
                     )
                 }
             }
@@ -423,10 +419,10 @@ fun SettingsScreen(
         }
     }
 
-    updateQrInfo?.let { update ->
-        UpdateReleaseQrDialog(
-            update = update,
-            onDismiss = { updateQrInfo = null }
+    if (showSourceCodeDialog) {
+        SourceCodeQrDialog(
+            repoUrl = viewModel.sourceCodeUrl,
+            onDismiss = { showSourceCodeDialog = false }
         )
     }
 }
@@ -960,24 +956,19 @@ private fun AboutAndDiagnosticsSettings(
     @StringRes cacheStatusRes: Int?,
     appVersionName: String,
     appVersionCode: Int,
-    isUpdateCheckEnabled: Boolean,
-    updateState: UpdateUiState,
-    updateQrButtonFocus: FocusRequester,
+    sourceCodeUrl: String,
+    sourceCodeButtonFocus: FocusRequester,
     onTestConnection: () -> Unit,
     onClearCache: () -> Unit,
-    onCheckForUpdates: () -> Unit,
-    onShowUpdateQr: (UpdateCheckResult.UpdateAvailable) -> Unit
+    onShowSourceCodeQr: () -> Unit
 ) {
     val listState = rememberLazyListState()
     val hasDiagResult = activeProfile != null && diagnosticsState is DiagnosticsUiState.Completed
     val hasStorageStatus = cacheStatusRes != null
-    val hasUpdateResult = isUpdateCheckEnabled && updateState is UpdateUiState.Completed
 
     val diagResultIndex = if (hasDiagResult) 3 else -1
     val storageSectionIndex = 1 + (if (activeProfile != null) 2 else 0) + (if (hasDiagResult) 1 else 0)
     val storageStatusIndex = if (hasStorageStatus) storageSectionIndex + 2 else -1
-    val updateSectionIndex = storageSectionIndex + 2 + (if (hasStorageStatus) 1 else 0)
-    val updateResultIndex = if (hasUpdateResult) updateSectionIndex + 2 else -1
 
     LaunchedEffect(diagnosticsState) {
         if (hasDiagResult) {
@@ -987,11 +978,6 @@ private fun AboutAndDiagnosticsSettings(
     LaunchedEffect(cacheStatusRes) {
         if (hasStorageStatus) {
             listState.ensureItemVisible(index = storageStatusIndex, anchorIndex = storageStatusIndex - 1)
-        }
-    }
-    LaunchedEffect(updateState) {
-        if (hasUpdateResult) {
-            listState.ensureItemVisible(index = updateResultIndex, anchorIndex = updateResultIndex - 1)
         }
     }
 
@@ -1159,9 +1145,7 @@ private fun AboutAndDiagnosticsSettings(
         item(key = "app_section") {
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = stringResource(
-                    if (isUpdateCheckEnabled) R.string.settings_app_section else R.string.settings_app_section_about
-                ),
+                text = stringResource(R.string.settings_app_section),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp)
@@ -1169,91 +1153,23 @@ private fun AboutAndDiagnosticsSettings(
             Text(
                 text = stringResource(R.string.settings_app_version, appVersionName, appVersionCode),
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = sourceCodeUrl.removePrefix("https://"),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 6.dp)
+                modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
             )
         }
 
-        if (isUpdateCheckEnabled) {
-            item(key = "update_check") {
-                SettingsActionOption(
-                    label = stringResource(
-                        if (updateState is UpdateUiState.Checking) {
-                            R.string.settings_update_checking
-                        } else {
-                            R.string.settings_update_check
-                        }
-                    ),
-                    iconRes = R.drawable.ic_system_update,
-                    onClick = onCheckForUpdates
-                )
-            }
-
-            if (updateState is UpdateUiState.Completed) {
-                item(key = "update_result") {
-                    when (val res = updateState.result) {
-                        is UpdateCheckResult.UpToDate -> {
-                            Text(
-                                text = stringResource(R.string.settings_update_up_to_date, res.currentVersion),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-                        is UpdateCheckResult.UpdateAvailable -> {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .background(
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                                        RoundedCornerShape(10.dp)
-                                    )
-                                    .padding(14.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_update_available, res.latestTag),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                                res.releaseNotes?.let { notes ->
-                                    Text(
-                                        text = notes,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        maxLines = 4,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                SettingsActionOption(
-                                    label = stringResource(R.string.settings_update_show_qr),
-                                    iconRes = R.drawable.ic_qr_code,
-                                    onClick = { onShowUpdateQr(res) },
-                                    modifier = Modifier.focusRequester(updateQrButtonFocus)
-                                )
-                            }
-                        }
-                        is UpdateCheckResult.Error -> {
-                            Text(
-                                text = stringResource(R.string.settings_update_error, res.message.asString()),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            item(key = "update_privacy_hint") {
-                Text(
-                    text = stringResource(R.string.settings_update_privacy_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
+        item(key = "source_code") {
+            SettingsActionOption(
+                label = stringResource(R.string.settings_source_code),
+                iconRes = R.drawable.ic_qr_code,
+                onClick = onShowSourceCodeQr,
+                modifier = Modifier.focusRequester(sourceCodeButtonFocus)
+            )
         }
     }
 }
@@ -1272,8 +1188,8 @@ private suspend fun LazyListState.ensureItemVisible(index: Int, anchorIndex: Int
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun UpdateReleaseQrDialog(
-    update: UpdateCheckResult.UpdateAvailable,
+private fun SourceCodeQrDialog(
+    repoUrl: String,
     onDismiss: () -> Unit
 ) {
     val closeFocus = remember { FocusRequester() }
@@ -1292,7 +1208,7 @@ private fun UpdateReleaseQrDialog(
         ) {
             Column(modifier = Modifier.padding(28.dp)) {
                 Text(
-                    text = stringResource(R.string.settings_update_qr_title, update.latestTag),
+                    text = stringResource(R.string.settings_source_code_qr_title),
                     style = MaterialTheme.typography.headlineSmall
                 )
                 Spacer(modifier = Modifier.height(14.dp))
@@ -1302,19 +1218,19 @@ private fun UpdateReleaseQrDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     QrCodeBox(
-                        content = update.releaseUrl,
-                        contentDescription = stringResource(R.string.settings_update_qr_content_description),
+                        content = repoUrl,
+                        contentDescription = stringResource(R.string.settings_source_code_qr_content_description),
                         modifier = Modifier.size(180.dp)
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.settings_update_qr_subtitle),
+                            text = stringResource(R.string.settings_source_code_qr_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = update.releaseUrl,
+                            text = repoUrl,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )

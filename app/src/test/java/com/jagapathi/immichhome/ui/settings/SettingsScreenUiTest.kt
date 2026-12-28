@@ -18,8 +18,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import com.jagapathi.immichhome.data.MediaCacheManager
 import com.jagapathi.immichhome.network.ServerDiagnosticsRunner
-import com.jagapathi.immichhome.network.UpdateCheckResult
-import com.jagapathi.immichhome.network.UpdateChecker
 import com.jagapathi.immichhome.screensaver.ScreensaverFeedLoader
 import com.jagapathi.immichhome.testing.FakeImmich
 import com.jagapathi.immichhome.testing.respondJson
@@ -46,7 +44,7 @@ class SettingsScreenUiTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun dpadTraversesAllCategoriesAndOperatesViewerDiagnosticsCacheAndUpdates() {
+    fun dpadTraversesAllCategoriesAndOperatesViewerDiagnosticsCacheAndSourceCodeQr() {
         var now = 200L
         val immich = FakeImmich(
             handler = { request ->
@@ -70,21 +68,12 @@ class SettingsScreenUiTest {
                 fakeBytes = 0L
             }
         }
-        val updateChecker = object : UpdateChecker {
-            override suspend fun checkForUpdate(currentVersion: String): UpdateCheckResult =
-                UpdateCheckResult.UpdateAvailable(
-                    latestTag = "v2.5.0",
-                    releaseUrl = "https://github.com/gondhijagapathi/ImmichHome/releases/tag/v2.5.0",
-                    releaseNotes = "Added QR phone pairing"
-                )
-        }
         val vm = SettingsViewModel(
             repository = immich.repository,
             sessionManager = immich.sessionManager(tempFolder.newFolder("settings-ui")),
             screensaverFeedLoader = ScreensaverFeedLoader(immich.apiService),
             mediaCacheManager = cacheManager,
-            diagnosticsRunner = ServerDiagnosticsRunner(immich.apiService, MonotonicClock { now }),
-            updateChecker = updateChecker
+            diagnosticsRunner = ServerDiagnosticsRunner(immich.apiService, MonotonicClock { now })
         )
 
         composeRule.setContent {
@@ -135,16 +124,14 @@ class SettingsScreenUiTest {
         }
         assertEquals(1, clearedCount)
 
-        aboutList.performScrollToNode(hasText("Check for updates"))
-        composeRule.onNodeWithText("Check for updates").performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.waitUntil(timeoutMillis = 3_000L) {
-            vm.updateState.value is UpdateUiState.Completed
-        }
-        aboutList.performScrollToNode(hasText("Update available: v2.5.0"))
-        composeRule.onNodeWithText("Update available: v2.5.0").assertIsDisplayed()
-        aboutList.performScrollToNode(hasText("Show release QR code"))
-        composeRule.onNodeWithText("Show release QR code").performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.onNodeWithContentDescription("QR code for the GitHub release download page")
+        aboutList.performScrollToNode(hasText("Source code on GitHub"))
+        composeRule.onNodeWithText("Source code on GitHub").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithContentDescription("QR code for the ImmichHome GitHub repository")
             .assertIsDisplayed()
+        composeRule.onNodeWithText(SettingsViewModel.SOURCE_CODE_URL).assertIsDisplayed()
+        composeRule.onNodeWithText("Close").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(timeoutMillis = 3_000L) {
+            composeRule.onAllNodes(hasText("Close")).fetchSemanticsNodes().isEmpty()
+        }
     }
 }

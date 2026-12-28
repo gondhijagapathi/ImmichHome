@@ -21,8 +21,6 @@ import com.jagapathi.immichhome.model.UserProfile
 import com.jagapathi.immichhome.network.ConnectionDiagnosticsResult
 import com.jagapathi.immichhome.network.CustomHeaderError
 import com.jagapathi.immichhome.network.ServerDiagnosticsRunner
-import com.jagapathi.immichhome.network.UpdateCheckResult
-import com.jagapathi.immichhome.network.UpdateChecker
 import com.jagapathi.immichhome.network.validateCustomHeader
 import com.jagapathi.immichhome.screensaver.ScreensaverFeedLoader
 import com.jagapathi.immichhome.screensaver.ScreensaverFeedResult
@@ -62,20 +60,13 @@ sealed interface DiagnosticsUiState {
     data class Completed(val result: ConnectionDiagnosticsResult) : DiagnosticsUiState
 }
 
-sealed interface UpdateUiState {
-    data object Idle : UpdateUiState
-    data object Checking : UpdateUiState
-    data class Completed(val result: UpdateCheckResult) : UpdateUiState
-}
-
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repository: PreferenceRepository,
     private val sessionManager: ProfileSessionManager,
     private val screensaverFeedLoader: ScreensaverFeedLoader,
     private val mediaCacheManager: MediaCacheManager,
-    private val diagnosticsRunner: ServerDiagnosticsRunner,
-    private val updateChecker: UpdateChecker
+    private val diagnosticsRunner: ServerDiagnosticsRunner
 ) : ViewModel() {
 
     val currentTheme: StateFlow<AppTheme> = repository.theme
@@ -88,7 +79,7 @@ class SettingsViewModel @Inject constructor(
 
     val appVersionName: String = BuildConfig.VERSION_NAME
     val appVersionCode: Int = BuildConfig.VERSION_CODE
-    val isUpdateCheckEnabled: Boolean = BuildConfig.ENABLE_UPDATE_CHECK
+    val sourceCodeUrl: String = SOURCE_CODE_URL
 
     private val _pinDialog = MutableStateFlow<SettingsPinDialog?>(null)
     val pinDialog: StateFlow<SettingsPinDialog?> = _pinDialog.asStateFlow()
@@ -114,13 +105,9 @@ class SettingsViewModel @Inject constructor(
     private val _cacheStatusRes = MutableStateFlow<Int?>(null)
     val cacheStatusRes: StateFlow<Int?> = _cacheStatusRes.asStateFlow()
 
-    private val _updateState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
-    val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
-
     private var previewJob: Job? = null
     private var diagnosticsJob: Job? = null
     private var cacheSizeJob: Job? = null
-    private var updateJob: Job? = null
     private var lastDiagnosticsCredentials: ImmichCredentials? = activeProfile.value?.credentials
     private var errorCounter = 0
 
@@ -382,16 +369,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun checkForUpdates() {
-        if (!isUpdateCheckEnabled || _updateState.value is UpdateUiState.Checking) return
-        updateJob?.cancel()
-        _updateState.value = UpdateUiState.Checking
-        updateJob = viewModelScope.launch {
-            val result = updateChecker.checkForUpdate(appVersionName)
-            _updateState.value = UpdateUiState.Completed(result)
-        }
-    }
-
     fun onSetPinClick() {
         if (_isBusy.value) return
         val profile = activeProfile.value ?: return
@@ -514,7 +491,8 @@ class SettingsViewModel @Inject constructor(
         _pinDialog.value = SettingsPinDialog.VerifyCurrent(profile, action, initialError)
     }
 
-    private companion object {
-        const val TAG = "SettingsViewModel"
+    companion object {
+        const val SOURCE_CODE_URL = "https://github.com/gondhijagapathi/ImmichHome"
+        private const val TAG = "SettingsViewModel"
     }
 }

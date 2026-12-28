@@ -10,8 +10,6 @@ import com.jagapathi.immichhome.model.ProfilePin
 import com.jagapathi.immichhome.model.UserProfile
 import com.jagapathi.immichhome.network.CustomHeaderError
 import com.jagapathi.immichhome.network.ServerDiagnosticsRunner
-import com.jagapathi.immichhome.network.UpdateCheckResult
-import com.jagapathi.immichhome.network.UpdateChecker
 import com.jagapathi.immichhome.screensaver.ScreensaverFeedLoader
 import com.jagapathi.immichhome.screensaver.ScreensaverUiState
 import com.jagapathi.immichhome.testing.FakeImmich
@@ -66,18 +64,13 @@ class SettingsViewModelTest {
         immich: FakeImmich,
         avatarDirName: String,
         cacheManager: MediaCacheManager = FakeCacheManager(),
-        updateChecker: UpdateChecker = object : UpdateChecker {
-            override suspend fun checkForUpdate(currentVersion: String) =
-                UpdateCheckResult.UpToDate(currentVersion)
-        },
         clock: MonotonicClock = MonotonicClock { 1_000L }
     ): SettingsViewModel = SettingsViewModel(
         repository = immich.repository,
         sessionManager = immich.sessionManager(tempFolder.newFolder(avatarDirName)),
         screensaverFeedLoader = ScreensaverFeedLoader(immich.apiService),
         mediaCacheManager = cacheManager,
-        diagnosticsRunner = ServerDiagnosticsRunner(immich.apiService, clock),
-        updateChecker = updateChecker
+        diagnosticsRunner = ServerDiagnosticsRunner(immich.apiService, clock)
     )
 
     @Test
@@ -199,7 +192,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `manages active profile custom headers, diagnostics, cache clearing, and manual update check`() = runBlocking {
+    fun `manages active profile custom headers, diagnostics, and cache clearing`() = runBlocking {
         var now = 100L
         val immich = FakeImmich(
             handler = { request ->
@@ -215,19 +208,10 @@ class SettingsViewModelTest {
             }
         )
         val cache = FakeCacheManager(sizeBytes = 5_242_880L)
-        val checker = object : UpdateChecker {
-            override suspend fun checkForUpdate(currentVersion: String): UpdateCheckResult =
-                UpdateCheckResult.UpdateAvailable(
-                    latestTag = "v2.5.0",
-                    releaseUrl = "https://github.com/gondhijagapathi/ImmichHome/releases/tag/v2.5.0",
-                    releaseNotes = "Highlights"
-                )
-        }
         val vm = createViewModel(
             immich = immich,
             avatarDirName = "avatars5",
             cacheManager = cache,
-            updateChecker = checker,
             clock = MonotonicClock { now }
         )
 
@@ -257,23 +241,15 @@ class SettingsViewModelTest {
         assertEquals(1, cache.clearCalls)
         assertEquals(R.string.settings_cache_cleared, vm.cacheStatusRes.value)
 
-        // Manual update check.
-        assertEquals(UpdateUiState.Idle, vm.updateState.value)
-        vm.checkForUpdates()
-        val update = vm.updateState.await { it is UpdateUiState.Completed } as UpdateUiState.Completed
-        assertTrue(update.result is UpdateCheckResult.UpdateAvailable)
-        assertEquals("v2.5.0", (update.result as UpdateCheckResult.UpdateAvailable).latestTag)
-
         // Updating custom headers resets stale diagnostics back to Idle.
         assertNull(vm.addActiveProfileCustomHeader("X-Custom", "v1"))
         assertEquals(DiagnosticsUiState.Idle, vm.diagnosticsState.await { it is DiagnosticsUiState.Idle })
     }
 
     @Test
-    fun `ignores duplicate diagnostics and update triggers while already running`() = runBlocking {
+    fun `ignores duplicate diagnostics triggers while already running`() = runBlocking {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         var pingCalls = 0
-        var updateCalls = 0
         val immich = FakeImmich(
             handler = { request ->
                 when (request.url.encodedPath) {
@@ -288,26 +264,14 @@ class SettingsViewModelTest {
                 }
             }
         )
-        val checker = object : UpdateChecker {
-            override suspend fun checkForUpdate(currentVersion: String): UpdateCheckResult {
-                updateCalls++
-                gate.await()
-                return UpdateCheckResult.UpToDate(currentVersion)
-            }
-        }
-        val vm = createViewModel(immich, "avatars6", updateChecker = checker)
+        val vm = createViewModel(immich, "avatars6")
 
         vm.runConnectionDiagnostics()
         vm.runConnectionDiagnostics()
-        vm.checkForUpdates()
-        vm.checkForUpdates()
         assertEquals(DiagnosticsUiState.Testing, vm.diagnosticsState.value)
-        assertEquals(UpdateUiState.Checking, vm.updateState.value)
 
         gate.complete(Unit)
         vm.diagnosticsState.await { it is DiagnosticsUiState.Completed }
-        vm.updateState.await { it is UpdateUiState.Completed }
         assertEquals(1, pingCalls)
-        assertEquals(1, updateCalls)
     }
 }

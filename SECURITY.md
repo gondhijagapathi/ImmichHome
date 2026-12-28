@@ -33,7 +33,7 @@ Security reports are especially welcome for:
 - **Header & redirect isolation:** Ensuring `Authorization`, `x-api-key`, and custom reverse-proxy headers are never leaked to cross-origin URLs or redirects.
 - **Local QR phone pairing:** Token/code generation, brute-force rate limiting, LAN binding, and session expiration in the temporary pairing HTTP server.
 - **PIN-locked profiles & Android TV screensaver (`DreamService`):** Ensuring PIN-locked profile media is never exposed on the screensaver without explicit opt-in and that caches are cleared on sign-out/profile removal.
-- **Release integrity:** Signing verification and update-check URL sanitization.
+- **Release integrity:** Signing verification and reproducible release artifacts.
 
 ### Out of scope
 

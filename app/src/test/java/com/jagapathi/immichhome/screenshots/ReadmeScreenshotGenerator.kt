@@ -72,8 +72,6 @@ import com.jagapathi.immichhome.network.PairingSession
 import com.jagapathi.immichhome.network.PairingSessionInfo
 import com.jagapathi.immichhome.network.PairingSubmission
 import com.jagapathi.immichhome.network.ServerDiagnosticsRunner
-import com.jagapathi.immichhome.network.UpdateCheckResult
-import com.jagapathi.immichhome.network.UpdateChecker
 import com.jagapathi.immichhome.screensaver.ScreensaverFeedLoader
 import com.jagapathi.immichhome.ui.albums.AlbumsScreen
 import com.jagapathi.immichhome.ui.albums.AlbumsUiState
@@ -596,17 +594,12 @@ class ReadmeScreenshotGenerator {
             override suspend fun diskCacheSizeBytes(): Long = 48L * 1024L * 1024L
             override suspend fun clearCaches() = Unit
         }
-        val updateChecker = object : UpdateChecker {
-            override suspend fun checkForUpdate(currentVersion: String): UpdateCheckResult =
-                UpdateCheckResult.UpToDate(currentVersion = currentVersion)
-        }
         val settingsVm = SettingsViewModel(
             repository = repository,
             sessionManager = sessionManager,
             screensaverFeedLoader = ScreensaverFeedLoader(apiService),
             mediaCacheManager = cacheManager,
-            diagnosticsRunner = ServerDiagnosticsRunner(apiService, MonotonicClock { 1_000L }),
-            updateChecker = updateChecker
+            diagnosticsRunner = ServerDiagnosticsRunner(apiService, MonotonicClock { 1_000L })
         )
 
         composeRule.setContent {

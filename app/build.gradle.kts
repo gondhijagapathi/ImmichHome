@@ -15,19 +15,12 @@ android {
         }
     }
 
-    val enableUpdateCheck = providers.gradleProperty("immichhome.enableUpdateCheck")
-        .orElse(providers.environmentVariable("IMMICHHOME_ENABLE_UPDATE_CHECK"))
-        .map { !it.equals("false", ignoreCase = true) }
-        .getOrElse(true)
-
     defaultConfig {
         applicationId = "com.jagapathi.immichhome"
         minSdk = 28
         targetSdk = 37
         versionCode = 6
         versionName = "3.1.0"
-
-        buildConfigField("boolean", "ENABLE_UPDATE_CHECK", enableUpdateCheck.toString())
     }
 
     // Omit Google's encrypted dependency-tree signing block so APKs are reproducible and pass
