@@ -1,16 +1,16 @@
-# ImmichHome
+# Slidekick
 
 An Android TV app for browsing your [Immich](https://immich.app) photo library from the couch.
 Built for the remote: everything works with a D-pad, and the timeline stays smooth on modest TV
 hardware.
 
-[![CI](https://github.com/gondhijagapathi/ImmichHome/actions/workflows/ci.yml/badge.svg)](https://github.com/gondhijagapathi/ImmichHome/actions/workflows/ci.yml)
-[![Latest Release](https://img.shields.io/github/v/release/gondhijagapathi/ImmichHome)](https://github.com/gondhijagapathi/ImmichHome/releases/latest)
+[![CI](https://github.com/gondhijagapathi/Slidekick/actions/workflows/ci.yml/badge.svg)](https://github.com/gondhijagapathi/Slidekick/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/gondhijagapathi/Slidekick)](https://github.com/gondhijagapathi/Slidekick/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Android TV 9+](https://img.shields.io/badge/Android%20TV-9%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 
-> ImmichHome is an unofficial, community-made client. It is not affiliated with or endorsed by the
+> Slidekick is an unofficial, community-made client. It is not affiliated with or endorsed by the
 > Immich project. Outside of signing in and out, it only reads from your server: it never uploads,
 > edits or deletes anything.
 
@@ -87,10 +87,10 @@ CC0 photos from <a href="https://stocksnap.io">StockSnap</a>.</sub>
 
 ## Install
 
-Download the APK from the [latest release](https://github.com/gondhijagapathi/ImmichHome/releases/latest)
+Download the APK from the [latest release](https://github.com/gondhijagapathi/Slidekick/releases/latest)
 and install it onto the TV in any of these ways:
 
-- **Obtainium:** Add `https://github.com/gondhijagapathi/ImmichHome` in [Obtainium](https://obtainium.imranr.dev) to track GitHub Releases and verify APK updates automatically.
+- **Obtainium:** Add `https://github.com/gondhijagapathi/Slidekick` in [Obtainium](https://obtainium.imranr.dev) to track GitHub Releases and verify APK updates automatically.
 - **On the TV:** copy the APK over on a USB drive or with a file-transfer app, open it in a file
   manager, and allow that app to install apps when Android asks.
 - **From a computer:** with
@@ -99,7 +99,7 @@ and install it onto the TV in any of these ways:
 
   ```sh
   adb connect <tv-ip-address>
-  adb install ImmichHome-3.1.0.apk
+  adb install Slidekick-3.1.0.apk
   ```
 
 To update a sideloaded build, install a newer release the same way (or use Obtainium). You stay
@@ -110,24 +110,24 @@ Release APKs (v3.0+) are signed with a certificate whose SHA-256 fingerprint is
 
 To build it yourself instead, see [Development](#development).
 
-### Setting ImmichHome as the TV screensaver
+### Setting Slidekick as the TV screensaver
 
-First enable the screensaver for your profile under **Settings → Screensaver** in ImmichHome, then
-select **ImmichHome** in **Android TV Settings → Device Preferences → Screen saver**.
+First enable the screensaver for your profile under **Settings → Screensaver** in Slidekick, then
+select **Slidekick** in **Android TV Settings → Device Preferences → Screen saver**.
 
 Some Google TV and Amazon Fire TV devices hide third-party screensavers from the system menu. On
-those devices you can activate ImmichHome over ADB:
+those devices you can activate Slidekick over ADB:
 
 ```sh
 adb connect <tv-ip-address>
 # Amazon Fire TV only (disable Amazon Ambient Experience, then reboot before running the next command):
 # adb shell settings put secure amazon_ambient_enabled 0
-adb shell settings put secure screensaver_components com.jagapathi.immichhome/.screensaver.ImmichDreamService
+adb shell settings put secure screensaver_components com.jagapathi.slidekick/.screensaver.ImmichDreamService
 ```
 
 ## Logging in
 
-Open ImmichHome and choose any of these ways to connect:
+Open Slidekick and choose any of these ways to connect:
 
 - **Sign in from your phone (QR):** select **Sign in from phone** to start a temporary local Wi-Fi
   pairing page on the TV. Scan the QR code (or open the shown LAN URL + 6-digit code) on your phone
@@ -142,7 +142,7 @@ Open ImmichHome and choose any of these ways to connect:
   in (or edit them later in **Settings → Profile**).
 
 When signing in with email & password, your password is sent only once to `POST /api/auth/login`
-and is never saved on the TV; ImmichHome stores only the returned session token. To add or switch
+and is never saved on the TV; Slidekick stores only the returned session token. To add or switch
 profiles, or to sign out, select your profile picture in the top right. Signing out deletes local
 credentials and clears cached photos; session-token profiles are also revoked on the server, while
 API keys can be revoked at any time under **Account Settings → API Keys**. When two or more
@@ -152,7 +152,7 @@ on the picker (and reset a forgotten PIN by signing in again as the same Immich 
 
 ### Scoped API key permissions
 
-Because ImmichHome only reads from your server, you can create a least-privilege, read-only API key
+Because Slidekick only reads from your server, you can create a least-privilege, read-only API key
 in Immich under **Account Settings → API Keys** with just these permissions:
 
 | Permission | Required | Used for |
@@ -166,7 +166,7 @@ in Immich under **Account Settings → API Keys** with just these permissions:
 | `person.statistics` | Yes | Item counts on person pages |
 | `memory.read` | Yes | "On This Day" Memories strip on Home |
 | `stack.read` | Yes | Stack filmstrip browsing in the full-screen viewer |
-| `asset.download` | Optional | Only needed when **4K / Fullsize** display quality redirects to the original asset (otherwise ImmichHome automatically falls back to the preview) |
+| `asset.download` | Optional | Only needed when **4K / Fullsize** display quality redirects to the original asset (otherwise Slidekick automatically falls back to the preview) |
 | `server.about` | Optional | Diagnostics server-version fallback on older servers without `/api/server/version` |
 
 No write, upload, share, or delete permissions are ever requested or used.
@@ -196,7 +196,7 @@ No write, upload, share, or delete permissions are ever requested or used.
 
 ## Privacy and security
 
-- **Your server only:** ImmichHome talks only to your configured Immich server — there are no ads,
+- **Your server only:** Slidekick talks only to your configured Immich server — there are no ads,
   analytics, telemetry, or third-party network requests.
 - **Encrypted local storage:** server URLs, session tokens, API keys, custom HTTP headers, and
   optional profile PIN hashes (salted PBKDF2-HMAC-SHA256) are stored encrypted with AES-256-GCM
@@ -214,7 +214,7 @@ No write, upload, share, or delete permissions are ever requested or used.
 - Plain `http://` servers are allowed for LAN-only setups, and user-installed CA certificates on
   the TV are trusted. Prefer `https://` whenever the server is reached over the internet.
 
-See [PRIVACY.md](PRIVACY.md) (hosted at https://gondhijagapathi.github.io/ImmichHome/privacy/) for
+See [PRIVACY.md](PRIVACY.md) (hosted at https://gondhijagapathi.github.io/Slidekick/privacy/) for
 the full Privacy Policy.
 
 ## Development
@@ -243,7 +243,7 @@ other. Uninstall the one that's there first.
 
 ### Baseline Profiles & startup benchmarks
 
-ImmichHome bundles a Baseline & Startup Profile under `app/src/main/baselineProfiles/` and uses
+Slidekick bundles a Baseline & Startup Profile under `app/src/main/baselineProfiles/` and uses
 `androidx.profileinstaller` so even sideloaded APKs benefit from AOT-compiled startup and scrolling
 paths. To regenerate profiles or measure cold startup on a connected Android TV device or emulator:
 
@@ -293,7 +293,7 @@ write-only):
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, update [`CHANGELOG.md`](CHANGELOG.md),
    add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, and merge to `main`.
 2. Push a matching tag (`git tag v3.0 && git push origin v3.0`) or trigger **Actions → Release →
-   Run workflow**. The workflow runs tests and lint, builds and signs `ImmichHome-<version>.apk`,
+   Run workflow**. The workflow runs tests and lint, builds and signs `Slidekick-<version>.apk`,
    verifies the signature with `apksigner`, computes the APK and certificate SHA-256 digests, and
    uploads the APK to the GitHub Release.
 
@@ -302,24 +302,24 @@ write-only):
 Gradle also reads local signing properties from `~/.gradle/gradle.properties`:
 
 ```properties
-immichhome.release.storeFile=/path/to/release.keystore
-immichhome.release.storePassword=...
-immichhome.release.keyAlias=...
+slidekick.release.storeFile=/path/to/release.keystore
+slidekick.release.storePassword=...
+slidekick.release.keyAlias=...
 ```
 
-Without them (and without `IMMICHHOME_RELEASE_*` environment variables), `assembleRelease` makes an
+Without them (and without `SLIDEKICK_RELEASE_*` environment variables), `assembleRelease` makes an
 unsigned APK. With them:
 
 ```sh
 ./gradlew assembleRelease
-cp app/build/outputs/apk/release/app-release.apk ImmichHome-3.0.apk
-gh release create v3.0 ImmichHome-3.0.apk --generate-notes
+cp app/build/outputs/apk/release/app-release.apk Slidekick-3.0.apk
+gh release create v3.0 Slidekick-3.0.apk --generate-notes
 ```
 
 ### Project layout
 
 ```
-app/src/main/java/com/jagapathi/immichhome/
+app/src/main/java/com/jagapathi/slidekick/
 ├── data/         Encrypted settings storage (DataStore + Keystore), session & cache managers
 ├── di/           Hilt modules: HTTP clients, image loader, video player, discovery, pairing
 ├── model/        Immich API DTOs, credentials, auth methods, and profiles
@@ -364,7 +364,7 @@ Bug reports, translations, ideas, and pull requests are welcome! See
 [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines, our
 [Code of Conduct](CODE_OF_CONDUCT.md), and [CHANGELOG.md](CHANGELOG.md) for release history.
 
-- **Found a bug?** Use the [Bug Report](https://github.com/gondhijagapathi/ImmichHome/issues/new?template=bug_report.yml)
+- **Found a bug?** Use the [Bug Report](https://github.com/gondhijagapathi/Slidekick/issues/new?template=bug_report.yml)
   template with your TV model, Android version, Immich server version, and reproduction steps.
 - **Found a security issue?** Please report it privately as described in [SECURITY.md](SECURITY.md).
 - **Sending a pull request?** Keep it to one change, add or update unit and Robolectric UI tests

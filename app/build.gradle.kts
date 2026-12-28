@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.jagapathi.immichhome"
+    namespace = "com.jagapathi.slidekick"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -16,7 +16,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.jagapathi.immichhome"
+        applicationId = "com.jagapathi.slidekick"
         minSdk = 28
         targetSdk = 37
         versionCode = 6
@@ -31,25 +31,25 @@ android {
     }
 
     // The release key is kept out of the repository. It can be configured via Gradle properties
-    // (e.g. in ~/.gradle/gradle.properties) or IMMICHHOME_RELEASE_* environment variables in CI.
+    // (e.g. in ~/.gradle/gradle.properties) or SLIDEKICK_RELEASE_* environment variables in CI.
     // Without them the release build is left unsigned.
-    val releaseStoreFile = providers.gradleProperty("immichhome.release.storeFile")
-        .orElse(providers.environmentVariable("IMMICHHOME_RELEASE_STORE_FILE"))
+    val releaseStoreFile = providers.gradleProperty("slidekick.release.storeFile")
+        .orElse(providers.environmentVariable("SLIDEKICK_RELEASE_STORE_FILE"))
         .orNull
         ?.takeIf { it.isNotBlank() }
     signingConfigs {
         if (releaseStoreFile != null) {
             create("release") {
                 storeFile = file(releaseStoreFile)
-                storePassword = providers.gradleProperty("immichhome.release.storePassword")
-                    .orElse(providers.environmentVariable("IMMICHHOME_RELEASE_STORE_PASSWORD"))
+                storePassword = providers.gradleProperty("slidekick.release.storePassword")
+                    .orElse(providers.environmentVariable("SLIDEKICK_RELEASE_STORE_PASSWORD"))
                     .get()
-                keyAlias = providers.gradleProperty("immichhome.release.keyAlias")
-                    .orElse(providers.environmentVariable("IMMICHHOME_RELEASE_KEY_ALIAS"))
+                keyAlias = providers.gradleProperty("slidekick.release.keyAlias")
+                    .orElse(providers.environmentVariable("SLIDEKICK_RELEASE_KEY_ALIAS"))
                     .get()
                 // A PKCS12 keystore has one password for the store and its keys; allow an override for JKS.
-                keyPassword = providers.gradleProperty("immichhome.release.keyPassword")
-                    .orElse(providers.environmentVariable("IMMICHHOME_RELEASE_KEY_PASSWORD"))
+                keyPassword = providers.gradleProperty("slidekick.release.keyPassword")
+                    .orElse(providers.environmentVariable("SLIDEKICK_RELEASE_KEY_PASSWORD"))
                     .orNull
                     ?.takeIf { it.isNotEmpty() }
                     ?: storePassword
@@ -89,9 +89,9 @@ android {
                     )
                 }
                 listOf(
-                    "immichhome.generateScreenshots",
-                    "immichhome.screenshots.serverUrl",
-                    "immichhome.screenshots.outputDir"
+                    "slidekick.generateScreenshots",
+                    "slidekick.screenshots.serverUrl",
+                    "slidekick.screenshots.outputDir"
                 ).forEach { prop ->
                     System.getProperty(prop)?.let { value ->
                         it.systemProperty(prop, value)

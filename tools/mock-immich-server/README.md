@@ -1,6 +1,6 @@
 # Mock Immich server
 
-A stand-in Immich server for trying ImmichHome without a real library. It makes up a library of
+A stand-in Immich server for trying Slidekick without a real library. It makes up a library of
 photos and videos over the last few years and serves it through the parts of the Immich API the
 app uses: `auth/login`, `auth/logout`, `users/me`, `people`, `people/{id}`, `people/{id}/statistics`,
 `albums`, `albums/{id}`, `timeline/buckets`, `timeline/bucket`, person and asset thumbnails, and video playback. Response

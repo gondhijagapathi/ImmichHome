@@ -1,4 +1,4 @@
 <resources>
 
-    <style name="Theme.ImmichHome" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.Slidekick" parent="android:Theme.Material.NoActionBar" />
 </resources>

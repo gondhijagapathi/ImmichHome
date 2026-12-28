@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ImmichHome</string>
+    <string name="app_name">Slidekick</string>
     <string name="nav_home">Home</string>
     <string name="nav_favorites">Favorites</string>
     <string name="nav_albums">Albums</string>
@@ -192,7 +192,7 @@
     <string name="settings_slideshow_clock">Show clock</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
-    <string name="screensaver_label">ImmichHome</string>
+    <string name="screensaver_label">Slidekick</string>
     <string name="screensaver_enable">Enable Android TV screensaver</string>
     <string name="screensaver_enable_for_profile">Show photos from %1$s when this TV is idle</string>
     <string name="screensaver_bound_other_profile">Currently using %1$s. Select to switch to %2$s.</string>
@@ -205,8 +205,8 @@
     <string name="screensaver_source_all">All library photos</string>
     <string name="screensaver_preview">Preview screensaver</string>
     <string name="screensaver_open_system_settings">Open TV screensaver settings</string>
-    <string name="screensaver_system_settings_hint">Select ImmichHome in Android TV Settings → Device Preferences → Screen saver.</string>
-    <string name="screensaver_disabled_hint">Enable Screensaver in ImmichHome Settings to display your photos here.</string>
+    <string name="screensaver_system_settings_hint">Select Slidekick in Android TV Settings → Device Preferences → Screen saver.</string>
+    <string name="screensaver_disabled_hint">Enable Screensaver in Slidekick Settings to display your photos here.</string>
     <string name="screensaver_pin_locked_hint">Screensaver paused because this profile is PIN-locked.</string>
     <string name="screensaver_empty_hint">No photos found for the selected screensaver source.</string>
     <string name="screensaver_error_hint">Couldn\'t reach your Immich server.</string>
@@ -233,7 +233,7 @@
     <string name="custom_headers_saved">Custom headers updated.</string>
     <string name="custom_headers_error_empty_name">Enter a header name.</string>
     <string name="custom_headers_error_invalid_name">Header name contains invalid characters.</string>
-    <string name="custom_headers_error_reserved_name">That header name is reserved by ImmichHome.</string>
+    <string name="custom_headers_error_reserved_name">That header name is reserved by Slidekick.</string>
     <string name="custom_headers_error_empty_value">Enter a header value.</string>
     <string name="custom_headers_error_invalid_value">Header value must use printable ASCII characters.</string>
     <string name="custom_headers_error_duplicate">A header with that name already exists.</string>
@@ -281,9 +281,9 @@
     <string name="settings_cache_clear">Clear photo cache</string>
     <string name="settings_cache_cleared">Photo cache cleared.</string>
     <string name="settings_app_section">App</string>
-    <string name="settings_app_version">ImmichHome %1$s (build %2$d)</string>
+    <string name="settings_app_version">Slidekick %1$s (build %2$d)</string>
     <string name="settings_source_code">Source code on GitHub</string>
     <string name="settings_source_code_qr_title">Source code on GitHub</string>
-    <string name="settings_source_code_qr_subtitle">Scan with your phone to view ImmichHome\'s source code, documentation, and issue tracker on GitHub.</string>
-    <string name="settings_source_code_qr_content_description">QR code for the ImmichHome GitHub repository</string>
+    <string name="settings_source_code_qr_subtitle">Scan with your phone to view Slidekick\'s source code, documentation, and issue tracker on GitHub.</string>
+    <string name="settings_source_code_qr_content_description">QR code for the Slidekick GitHub repository</string>
 </resources>

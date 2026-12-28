@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Generates ImmichHome's original launcher icon, monochrome icon, Android TV banner vector
+Generates Slidekick's original launcher icon, monochrome icon, Android TV banner vector
 drawables, and Google Play Store raster graphics — with zero external fetches and zero
 third-party brand artwork.
 
     python3 tools/app-art/make_app_art.py
 
 Writes Android vector drawables under app/src/main/res/drawable/:
-- ic_launcher_foreground.xml: original geometric house-roof & gallery landscape emblem, 60dp wide,
+- ic_launcher_foreground.xml: original stacked photo-slide & gallery landscape emblem, 60dp wide,
   centered in the 108dp adaptive icon safe zone.
 - ic_launcher_monochrome.xml: single-color silhouette for Android 13+ themed icons.
-- banner.xml: 320x180dp Android TV banner pairing the ImmichHome emblem with the "ImmichHome"
+- banner.xml: 320x180dp Android TV banner pairing the Slidekick emblem with the "Slidekick"
   wordmark (outlines derived from SIL OFL-licensed Liberation Sans Bold) on a twilight slate
   gradient background.
 
@@ -37,99 +37,105 @@ ANDROID = 'xmlns:android="http://schemas.android.com/apk/res/android"'
 AAPT = 'xmlns:aapt="http://schemas.android.com/aapt"'
 TOOLS = 'xmlns:tools="http://schemas.android.com/tools"'
 
-WORDMARK_IMMICH_COLOR = "#F3F6FF"
-WORDMARK_HOME_COLOR = "#8AB4FF"
+WORDMARK_SLIDE_COLOR = "#F3F6FF"
+WORDMARK_KICK_COLOR = "#8AB4FF"
 
-# Original geometric house-roof + photo-gallery emblem in a 64x64 local coordinate box
-# (visual center at (32, 33)).
+# Original geometric stacked photo-slides emblem in a 64x64 local coordinate box
+# (visual bounds x 6.3..57.0, y 11.2..53.0; visual center at (31.7, 32.1)).
 EMBLEM_COLOR_PATHS = [
-    # Rounded photo-frame sky base (x 11.5..52.5, y 26.5..57.5, r=7)
+    # Back tilted "sidekick" photo slide peeking behind the hero slide (-10 deg)
+    (
+        "fill",
+        "#7AA6FF",
+        "M11.2,16.24 L39.76,11.2 A6,6 -10 0 1 46.71,16.07 L49.66,32.81 A6,6 -10 0 1 44.8,39.76 "
+        "L16.24,44.8 A6,6 -10 0 1 9.29,39.93 L6.34,23.19 A6,6 -10 0 1 11.2,16.24 Z",
+        0,
+    ),
+    # Front hero photo-slide sky base (x 15..57, y 22..53, r=6.5)
     (
         "fill",
         "#2D386E",
-        "M18.5,26.5 H45.5 A7,7 0 0 1 52.5,33.5 V50.5 A7,7 0 0 1 45.5,57.5 H18.5 A7,7 0 0 1 11.5,50.5 V33.5 A7,7 0 0 1 18.5,26.5 Z",
+        "M21.5,22.0 H50.5 A6.5,6.5 0 0 1 57.0,28.5 V46.5 A6.5,6.5 0 0 1 50.5,53.0 "
+        "H21.5 A6.5,6.5 0 0 1 15.0,46.5 V28.5 A6.5,6.5 0 0 1 21.5,22.0 Z",
         0,
     ),
     # Upper twilight horizon highlight
     (
         "fill",
         "#3D4C92",
-        "M18.5,26.5 H45.5 A7,7 0 0 1 52.5,33.5 V42.0 C41,38.5 23,39.5 11.5,44.0 V33.5 A7,7 0 0 1 18.5,26.5 Z",
+        "M21.5,22.0 H50.5 A6.5,6.5 0 0 1 57.0,28.5 V37.5 C45.0,34.0 27.0,35.0 15.0,39.5 "
+        "V28.5 A6.5,6.5 0 0 1 21.5,22.0 Z",
         0,
     ),
     # Warm golden sun
     (
         "fill",
         "#FFCA4B",
-        "M42.0,31.8 A3.8,3.8 0 1 0 42.0,39.4 A3.8,3.8 0 1 0 42.0,31.8 Z",
+        "M46.2,27.4 A3.8,3.8 0 1 0 46.2,35.0 A3.8,3.8 0 1 0 46.2,27.4 Z",
         0,
     ),
     # Back lavender-violet mountain ridge
     (
         "fill",
         "#9B87F5",
-        "M27.5,51.0 L38.6,39.4 Q41.2,36.8 43.8,39.5 L52.5,48.6 V50.5 A7,7 0 0 1 45.5,57.5 H18.5 A7,7 0 0 1 11.5,50.5 Z",
+        "M31.5,46.5 L42.8,35.0 Q45.4,32.4 48.0,35.1 L57.0,44.3 V46.5 A6.5,6.5 0 0 1 50.5,53.0 "
+        "H21.5 A6.5,6.5 0 0 1 15.0,46.5 Z",
         0,
     ),
     # Front coral-pink mountain peak
     (
         "fill",
         "#F4729B",
-        "M11.5,49.0 L23.4,35.8 Q26.4,32.5 29.4,35.8 L47.2,57.5 H18.5 A7,7 0 0 1 11.5,50.5 Z",
+        "M15.0,44.5 L27.2,31.4 Q30.2,28.1 33.2,31.4 L51.4,53.0 H21.5 A6.5,6.5 0 0 1 15.0,46.5 Z",
         0,
-    ),
-    # Pitched house roof crowning the gallery frame
-    (
-        "stroke",
-        "#7AA6FF",
-        "M6.5,27.0 L30.2,9.3 Q32,8.0 33.8,9.3 L57.5,27.0",
-        6.0,
     ),
 ]
 
 EMBLEM_MONO_PATHS = [
+    # Peeking top-left edge of the tilted back slide, separated cleanly from the front card
     (
         "stroke",
         "#FFFFFF",
-        "M6.5,27.0 L30.2,9.3 Q32,8.0 33.8,9.3 L57.5,27.0",
-        6.0,
+        "M10.4,37.2 L8.3,22.9 A3.8,3.8 -10 0 1 11.4,18.4 L40.6,13.2",
+        4.6,
     ),
+    # Front photo slide with mountain ridges & sun knocked out (evenOdd)
     (
         "fill-evenodd",
         "#FFFFFF",
-        "M18.5,26.5 H45.5 A7,7 0 0 1 52.5,33.5 V50.5 A7,7 0 0 1 45.5,57.5 H18.5 A7,7 0 0 1 11.5,50.5 V33.5 A7,7 0 0 1 18.5,26.5 Z "
-        "M16.5,50.2 L25.6,38.4 Q27.2,36.4 28.9,38.4 L35.8,46.8 L40.4,41.6 Q41.9,40.0 43.4,41.7 L47.5,46.8 V50.2 A2.3,2.3 0 0 1 45.2,52.5 H18.8 A2.3,2.3 0 0 1 16.5,50.2 Z "
-        "M42.2,31.6 A3.3,3.3 0 1 0 42.2,38.2 A3.3,3.3 0 1 0 42.2,31.6 Z",
+        "M21.5,22.0 H50.5 A6.5,6.5 0 0 1 57.0,28.5 V46.5 A6.5,6.5 0 0 1 50.5,53.0 "
+        "H21.5 A6.5,6.5 0 0 1 15.0,46.5 V28.5 A6.5,6.5 0 0 1 21.5,22.0 Z "
+        "M20.0,45.8 L29.4,33.9 Q31.0,31.9 32.7,33.9 L39.8,42.3 L44.5,37.1 Q46.0,35.5 47.5,37.2 "
+        "L51.8,42.3 V45.8 A2.2,2.2 0 0 1 49.6,48.0 H22.2 A2.2,2.2 0 0 1 20.0,45.8 Z "
+        "M46.2,27.3 A3.3,3.3 0 1 0 46.2,33.9 A3.3,3.3 0 1 0 46.2,27.3 Z",
         0,
     ),
 ]
 
 # Per-letter banner wordmark paths positioned in the 320x180 viewport (derived from SIL OFL
 # Liberation Sans Bold; split per glyph so each path stays well under Android Lint's VectorPath limit).
-IMMICH_GLYPHS = [
-    # I
-    "M93.81,102.84L93.81,81.17L98.34,81.17L98.34,102.84Z",
-    # m
-    "M112,102.84L112,93.5Q112,89.12 109.47,89.12Q108.17,89.12 107.34,90.46Q106.52,91.8 106.52,93.92L106.52,102.84L102.2,102.84L102.2,89.92Q102.2,88.58 102.16,87.73Q102.12,86.87 102.08,86.2L106.2,86.2Q106.24,86.49 106.32,87.76Q106.4,89.03 106.4,89.5L106.46,89.5Q107.26,87.6 108.45,86.74Q109.64,85.87 111.3,85.87Q115.12,85.87 115.93,89.5L116.03,89.5Q116.87,87.57 118.06,86.72Q119.24,85.87 121.07,85.87Q123.5,85.87 124.78,87.53Q126.05,89.18 126.05,92.27L126.05,102.84L121.76,102.84L121.76,93.5Q121.76,89.12 119.24,89.12Q117.98,89.12 117.17,90.34Q116.36,91.57 116.29,93.72L116.29,102.84Z",
-    # m
-    "M139.56,102.84L139.56,93.5Q139.56,89.12 137.03,89.12Q135.73,89.12 134.9,90.46Q134.08,91.8 134.08,93.92L134.08,102.84L129.76,102.84L129.76,89.92Q129.76,88.58 129.72,87.73Q129.68,86.87 129.63,86.2L133.76,86.2Q133.8,86.49 133.88,87.76Q133.96,89.03 133.96,89.5L134.02,89.5Q134.82,87.6 136.01,86.74Q137.2,85.87 138.86,85.87Q142.68,85.87 143.49,89.5L143.59,89.5Q144.43,87.57 145.62,86.72Q146.8,85.87 148.63,85.87Q151.06,85.87 152.34,87.53Q153.61,89.18 153.61,92.27L153.61,102.84L149.32,102.84L149.32,93.5Q149.32,89.12 146.8,89.12Q145.54,89.12 144.73,90.34Q143.92,91.57 143.85,93.72L143.85,102.84Z",
+SLIDE_GLYPHS = [
+    # S
+    "M133.6,95.3Q133.6,99 130.9,100.9Q128.2,102.9 122.9,102.9Q118.1,102.9 115.3,101.2Q112.6,99.4 111.8,96L116.9,95.2Q117.4,97.1 118.9,98Q120.4,98.9 123,98.9Q128.5,98.9 128.5,95.6Q128.5,94.5 127.9,93.8Q127.3,93.1 126.1,92.7Q125,92.2 121.7,91.6Q118.9,90.9 117.8,90.5Q116.7,90.1 115.8,89.6Q114.9,89 114.3,88.3Q113.7,87.5 113.4,86.5Q113,85.4 113,84.1Q113,80.7 115.6,78.9Q118.1,77.1 123,77.1Q127.6,77.1 129.9,78.6Q132.3,80 133,83.4L127.9,84.1Q127.5,82.5 126.3,81.7Q125.1,80.8 122.9,80.8Q118.1,80.8 118.1,83.8Q118.1,84.8 118.6,85.4Q119.1,86 120.1,86.5Q121.1,86.9 124.1,87.6Q127.7,88.3 129.3,89Q130.8,89.6 131.7,90.5Q132.6,91.3 133.1,92.5Q133.6,93.7 133.6,95.3Z",
+    # l
+    "M137.6,102.5V76.2H142.5V102.5Z",
     # i
-    "M157.32,83.2L157.32,80.01L161.64,80.01L161.64,83.2ZM157.32,102.84L157.32,86.2L161.64,86.2L161.64,102.84Z",
-    # c
-    "M172.55,103.15Q168.77,103.15 166.71,100.89Q164.65,98.64 164.65,94.61Q164.65,90.49 166.73,88.19Q168.8,85.89 172.62,85.89Q175.55,85.89 177.48,87.37Q179.4,88.84 179.89,91.44L175.54,91.66Q175.35,90.38 174.62,89.62Q173.88,88.86 172.52,88.86Q169.19,88.86 169.19,94.44Q169.19,100.19 172.59,100.19Q173.82,100.19 174.65,99.42Q175.48,98.64 175.68,97.1L180.01,97.3Q179.78,99.01 178.79,100.35Q177.8,101.69 176.18,102.42Q174.57,103.15 172.55,103.15Z",
-    # h
-    "M186.95,89.52Q187.82,87.61 189.15,86.75Q190.47,85.89 192.3,85.89Q194.95,85.89 196.36,87.52Q197.78,89.15 197.78,92.29L197.78,102.84L193.47,102.84L193.47,93.52Q193.47,89.14 190.5,89.14Q188.93,89.14 187.97,90.48Q187.01,91.83 187.01,93.93L187.01,102.84L182.69,102.84L182.69,80.01L187.01,80.01L187.01,86.24Q187.01,87.92 186.89,89.52Z",
+    "M147.7,79.8V76.2H152.6V79.8ZM147.7,102.5V83.3H152.6V102.5Z",
+    # d
+    "M170.2,102.5Q170.1,102.2 170,101.2Q169.9,100.1 169.9,99.4H169.9Q168.2,102.9 163.7,102.9Q160.4,102.9 158.5,100.2Q156.7,97.6 156.7,92.9Q156.7,88.1 158.6,85.5Q160.6,82.9 164.1,82.9Q166.1,82.9 167.6,83.8Q169.1,84.7 169.9,86.3H169.9L169.9,83.2V76.2H174.9V98.3Q174.9,100.1 175,102.5ZM170,92.8Q170,89.7 168.9,88Q167.9,86.3 165.9,86.3Q163.9,86.3 162.9,88Q161.9,89.6 161.9,92.9Q161.9,99.4 165.8,99.4Q167.8,99.4 168.9,97.7Q170,96 170,92.8Z",
+    # e
+    "M187.8,102.9Q183.5,102.9 181.2,100.3Q178.8,97.7 178.8,92.8Q178.8,88.1 181.2,85.5Q183.6,82.9 187.9,82.9Q192,82.9 194.2,85.7Q196.4,88.4 196.4,93.7V93.9H184.1Q184.1,96.7 185.1,98.1Q186.1,99.5 188.1,99.5Q190.7,99.5 191.4,97.2L196.1,97.6Q194.1,102.9 187.8,102.9ZM187.8,86.1Q186.1,86.1 185.1,87.3Q184.2,88.5 184.1,90.7H191.6Q191.4,88.4 190.4,87.2Q189.5,86.1 187.8,86.1Z",
 ]
 
-HOME_GLYPHS = [
-    # H
-    "M216.32,102.84L216.32,93.55L206.87,93.55L206.87,102.84L202.34,102.84L202.34,81.17L206.87,81.17L206.87,89.8L216.32,89.8L216.32,81.17L220.85,81.17L220.85,102.84Z",
-    # o
-    "M240.54,94.5Q240.54,98.55 238.29,100.85Q236.05,103.15 232.08,103.15Q228.19,103.15 225.97,100.84Q223.76,98.53 223.76,94.5Q223.76,90.49 225.97,88.19Q228.19,85.89 232.17,85.89Q236.25,85.89 238.39,88.11Q240.54,90.34 240.54,94.5ZM236.02,94.5Q236.02,91.54 235.05,90.2Q234.08,88.86 232.23,88.86Q228.29,88.86 228.29,94.5Q228.29,97.29 229.26,98.74Q230.22,100.19 232.03,100.19Q236.02,100.19 236.02,94.5Z",
-    # m
-    "M253.32,102.84L253.32,93.5Q253.32,89.12 250.79,89.12Q249.49,89.12 248.66,90.46Q247.84,91.8 247.84,93.92L247.84,102.84L243.52,102.84L243.52,89.92Q243.52,88.58 243.48,87.73Q243.44,86.87 243.39,86.2L247.52,86.2Q247.56,86.49 247.64,87.76Q247.72,89.03 247.72,89.5L247.78,89.5Q248.58,87.6 249.77,86.74Q250.96,85.87 252.62,85.87Q256.44,85.87 257.25,89.5L257.35,89.5Q258.19,87.57 259.38,86.72Q260.56,85.87 262.39,85.87Q264.82,85.87 266.1,87.53Q267.37,89.18 267.37,92.27L267.37,102.84L263.08,102.84L263.08,93.5Q263.08,89.12 260.56,89.12Q259.3,89.12 258.49,90.34Q257.68,91.57 257.61,93.72L257.61,102.84Z",
-    # e
-    "M277.89,103.15Q274.14,103.15 272.12,100.93Q270.11,98.7 270.11,94.44Q270.11,90.32 272.15,88.11Q274.2,85.89 277.95,85.89Q281.54,85.89 283.43,88.27Q285.32,90.64 285.32,95.23L285.32,95.35L274.64,95.35Q274.64,97.78 275.54,99.02Q276.44,100.26 278.11,100.26Q280.4,100.26 281,98.27L285.07,98.63Q283.3,103.15 277.89,103.15ZM277.89,88.61Q276.37,88.61 275.54,89.67Q274.72,90.74 274.68,92.64L281.14,92.64Q281.01,90.63 280.17,89.62Q279.32,88.61 277.89,88.61Z",
+KICK_GLYPHS = [
+    # k
+    "M212.4,102.5L207.3,93.8L205.1,95.3V102.5H200.2V76.2H205.1V91.3L212,83.3H217.4L210.6,90.8L217.9,102.5Z",
+    # i
+    "M220.4,79.8V76.2H225.4V79.8ZM220.4,102.5V83.3H225.4V102.5Z",
+    # c
+    "M238.5,102.9Q234.1,102.9 231.7,100.3Q229.3,97.7 229.3,93Q229.3,88.3 231.7,85.6Q234.1,82.9 238.5,82.9Q241.9,82.9 244.1,84.7Q246.4,86.4 246.9,89.4L241.9,89.6Q241.7,88.1 240.8,87.2Q240,86.4 238.4,86.4Q234.6,86.4 234.6,92.8Q234.6,99.4 238.5,99.4Q239.9,99.4 240.9,98.6Q241.8,97.7 242.1,95.9L247.1,96.1Q246.8,98.1 245.7,99.6Q244.5,101.2 242.7,102Q240.8,102.9 238.5,102.9Z",
+    # k
+    "M262.9,102.5L257.8,93.8L255.7,95.3V102.5H250.7V76.2H255.7V91.3L262.5,83.3H267.9L261.1,90.8L268.4,102.5Z",
 ]
 
 
@@ -170,10 +176,10 @@ def render_svg_path(kind, color, data, stroke_width, indent="    "):
 
 def icon_xml(paths):
     # Scale the 64x64 emblem to 60dp centered at (54, 54) in the 108dp adaptive icon canvas
-    # (visual center of the emblem is at (32, 33), keeping every vertex well inside the 66dp safe circle).
+    # (visual center of the emblem is at (31.7, 32.1), keeping every vertex inside the 66dp safe circle).
     scale = 60.0 / 64.0
-    tx = 54.0 - 32.0 * scale
-    ty = 54.0 - 33.0 * scale
+    tx = 54.0 - 31.7 * scale
+    ty = 54.0 - 32.1 * scale
     lines = [
         "<!-- Made by tools/app-art/make_app_art.py. -->",
         f"<vector {ANDROID}",
@@ -194,10 +200,10 @@ def icon_xml(paths):
 
 
 def banner_xml():
-    # Emblem scaled to 54dp on the left of the centered "ImmichHome" wordmark.
-    scale = 54.0 / 64.0
-    tx = 30.651
-    ty = 60.312
+    # Emblem scaled to 58dp on the left of the centered "Slidekick" wordmark.
+    scale = 58.0 / 64.0
+    tx = 46.180
+    ty = 61.227
     lines = [
         "<!-- Made by tools/app-art/make_app_art.py. The launcher draws this banner once, so its size",
         "     doesn't cost anything, and as a vector it stays sharp on any TV. -->",
@@ -226,8 +232,8 @@ def banner_xml():
         '    <path android:pathData="M0,0h320v180h-320z">',
         '        <aapt:attr name="android:fillColor">',
         "            <gradient",
-        '                android:centerX="72"',
-        '                android:centerY="86"',
+        '                android:centerX="76"',
+        '                android:centerY="88"',
         '                android:gradientRadius="115"',
         '                android:type="radial">',
         '                <item android:color="#2E4B6EE8" android:offset="0" />',
@@ -238,7 +244,7 @@ def banner_xml():
         '    <path android:pathData="M0,0h320v180h-320z">',
         '        <aapt:attr name="android:fillColor">',
         "            <gradient",
-        '                android:centerX="275"',
+        '                android:centerX="272"',
         '                android:centerY="145"',
         '                android:gradientRadius="120"',
         '                android:type="radial">',
@@ -256,20 +262,20 @@ def banner_xml():
     for kind, color, data, sw in EMBLEM_COLOR_PATHS:
         lines += render_android_path(kind, color, data, sw)
     lines.append("    </group>")
-    for d in IMMICH_GLYPHS:
-        lines += render_android_path("fill", WORDMARK_IMMICH_COLOR, d, 0, indent="    ")
-    for d in HOME_GLYPHS:
-        lines += render_android_path("fill", WORDMARK_HOME_COLOR, d, 0, indent="    ")
+    for d in SLIDE_GLYPHS:
+        lines += render_android_path("fill", WORDMARK_SLIDE_COLOR, d, 0, indent="    ")
+    for d in KICK_GLYPHS:
+        lines += render_android_path("fill", WORDMARK_KICK_COLOR, d, 0, indent="    ")
     lines += ["</vector>", ""]
     return "\n".join(lines)
 
 
 def play_icon_svg():
     # 512x512 full-bleed Google Play app icon (Google Play applies its own rounded mask).
-    # Emblem scaled to 352px (68.75% of canvas) centered at (256, 256) for crisp visibility at all sizes.
-    scale = 352.0 / 64.0
-    tx = 256.0 - 32.0 * scale
-    ty = 256.0 - 33.0 * scale
+    # Emblem scaled to 356px (~70% of canvas) centered at (256, 256) for crisp visibility at all sizes.
+    scale = 356.0 / 64.0
+    tx = 256.0 - 31.7 * scale
+    ty = 256.0 - 32.1 * scale
     emblem = "\n".join(
         render_svg_path(kind, color, data, sw, indent="      ")
         for kind, color, data, sw in EMBLEM_COLOR_PATHS
@@ -302,18 +308,18 @@ def play_icon_svg():
 
 def play_tv_banner_svg():
     # 1280x720 Android TV store banner (exact 4x vector render of the 320x180 launcher banner).
-    scale = 54.0 / 64.0
-    tx = 30.651
-    ty = 60.312
+    scale = 58.0 / 64.0
+    tx = 46.180
+    ty = 61.227
     emblem = "\n".join(
         render_svg_path(kind, color, data, sw, indent="    ")
         for kind, color, data, sw in EMBLEM_COLOR_PATHS
     )
-    immich_paths = "\n".join(
-        f'  <path fill="{WORDMARK_IMMICH_COLOR}" d="{d}" />' for d in IMMICH_GLYPHS
+    slide_paths = "\n".join(
+        f'  <path fill="{WORDMARK_SLIDE_COLOR}" d="{d}" />' for d in SLIDE_GLYPHS
     )
-    home_paths = "\n".join(
-        f'  <path fill="{WORDMARK_HOME_COLOR}" d="{d}" />' for d in HOME_GLYPHS
+    kick_paths = "\n".join(
+        f'  <path fill="{WORDMARK_KICK_COLOR}" d="{d}" />' for d in KICK_GLYPHS
     )
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 320 180">
   <defs>
@@ -322,11 +328,11 @@ def play_tv_banner_svg():
       <stop offset="55%" stop-color="#141824" />
       <stop offset="100%" stop-color="#171426" />
     </linearGradient>
-    <radialGradient id="glowBlue" cx="72" cy="86" r="115" gradientUnits="userSpaceOnUse">
+    <radialGradient id="glowBlue" cx="76" cy="88" r="115" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#4B6EE8" stop-opacity="0.18" />
       <stop offset="100%" stop-color="#4B6EE8" stop-opacity="0" />
     </radialGradient>
-    <radialGradient id="glowViolet" cx="275" cy="145" r="120" gradientUnits="userSpaceOnUse">
+    <radialGradient id="glowViolet" cx="272" cy="145" r="120" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#9B87F5" stop-opacity="0.14" />
       <stop offset="100%" stop-color="#9B87F5" stop-opacity="0" />
     </radialGradient>
@@ -337,8 +343,8 @@ def play_tv_banner_svg():
   <g transform="translate({tx:.3f},{ty:.3f}) scale({scale:.5f})">
 {emblem}
   </g>
-{immich_paths}
-{home_paths}
+{slide_paths}
+{kick_paths}
 </svg>
 """
 
@@ -346,24 +352,24 @@ def play_tv_banner_svg():
 def play_feature_graphic_svg():
     # 1024x500 Google Play Feature Graphic (24-bit RGB, no alpha).
     # Keeps all core branding and copy well inside Play Store's central safe zone.
-    emblem_scale = 1.48
+    emblem_scale = 1.62
     emblem_tx = 72.0
-    emblem_ty = 112.0
+    emblem_ty = 107.0
 
-    # Place the vector wordmark cleanly beside the emblem (visual vertical center ~161).
+    # Place the vector wordmark cleanly beside the emblem (optically aligned with the front slide).
     word_scale = 2.02
-    word_tx = 182.0 - 93.81 * word_scale
-    word_ty = 162.0 - 91.8 * word_scale
+    word_tx = 188.0 - 111.8 * word_scale
+    word_ty = 165.0 - 90.0 * word_scale
 
     emblem = "\n".join(
         render_svg_path(kind, color, data, sw, indent="    ")
         for kind, color, data, sw in EMBLEM_COLOR_PATHS
     )
-    immich_paths = "\n".join(
-        f'    <path fill="{WORDMARK_IMMICH_COLOR}" d="{d}" />' for d in IMMICH_GLYPHS
+    slide_paths = "\n".join(
+        f'    <path fill="{WORDMARK_SLIDE_COLOR}" d="{d}" />' for d in SLIDE_GLYPHS
     )
-    home_paths = "\n".join(
-        f'    <path fill="{WORDMARK_HOME_COLOR}" d="{d}" />' for d in HOME_GLYPHS
+    kick_paths = "\n".join(
+        f'    <path fill="{WORDMARK_KICK_COLOR}" d="{d}" />' for d in KICK_GLYPHS
     )
 
     scrubber_dots = "\n".join(
@@ -434,8 +440,8 @@ def play_feature_graphic_svg():
 {emblem}
   </g>
   <g transform="translate({word_tx:.3f},{word_ty:.3f}) scale({word_scale:.5f})">
-{immich_paths}
-{home_paths}
+{slide_paths}
+{kick_paths}
   </g>
 
   <rect x="82" y="226" width="128" height="4" rx="2" fill="url(#accentBar)" />
@@ -590,7 +596,7 @@ def rasterize_svg(svg_content: str, dest: Path, width: int, height: int, keep_al
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate ImmichHome app and Play Store artwork.")
+    parser = argparse.ArgumentParser(description="Generate Slidekick app and Play Store artwork.")
     parser.add_argument(
         "--vectors-only",
         action="store_true",
