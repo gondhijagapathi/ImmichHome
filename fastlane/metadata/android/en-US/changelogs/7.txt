@@ -1,0 +1,4 @@
+- First release under the new Slidekick name (Slidekick for Immich on Google Play, com.jagapathi.slidekick).
+- Redesigned stacked-slides launcher icon, monochrome themed icon, Android TV banner, and Play Store graphics.
+- Google Play readiness: TV-only manifest, offline GitHub repository QR code in Settings, and Privacy Policy.
+- Removed the in-app GitHub release update checker.

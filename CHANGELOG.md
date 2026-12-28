@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> **Package ID change:** The next release will be published as **Slidekick** (**Slidekick for Immich** on Google Play, `com.jagapathi.slidekick`). If you previously sideloaded `ImmichHome` (`com.jagapathi.immichhome`) or `ImmichTV` (`com.jagapathi.immichtv`), install `Slidekick` as a separate app and uninstall the older build.
+## [3.2.0] - 2026-12-28
+
+> **Package ID change:** This is the first release published as **Slidekick** (**Slidekick for Immich** on Google Play, `com.jagapathi.slidekick`). If you previously sideloaded `ImmichHome` (`com.jagapathi.immichhome`) or `ImmichTV` (`com.jagapathi.immichtv`), install `Slidekick` as a separate app and uninstall the older build.
 
 ### Added
 - Offline GitHub repository link and scannable QR code dialog under **Settings → Server & About**.
@@ -92,7 +94,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Owned and shared Albums and People tabs with dedicated photo grids.
 - Read-only API key login via local QR phone pairing or manual entry.
 
-[Unreleased]: https://github.com/gondhijagapathi/Slidekick/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/gondhijagapathi/Slidekick/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/gondhijagapathi/Slidekick/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/gondhijagapathi/Slidekick/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/gondhijagapathi/Slidekick/compare/v3.0...v3.0.1
 [3.0]: https://github.com/gondhijagapathi/Slidekick/compare/v2.1...v3.0
