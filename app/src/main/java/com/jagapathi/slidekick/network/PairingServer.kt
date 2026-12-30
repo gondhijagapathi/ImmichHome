@@ -687,24 +687,24 @@ internal class LocalPairingSession(
   <h1>Slidekick</h1>
   <p class="sub">Enter your Immich details below and send them straight to your TV.</p>
   <div class="notice">Local Wi-Fi pairing — only submit credentials on a trusted home network.</div>
-  <form id="f" autocomplete="off" novalidate>
+  <form id="f" novalidate>
     <input type="hidden" id="token" value="$escapedToken">
-    ${if (needsCode) """<label for="code">6-digit code shown on TV</label><input id="code" inputmode="numeric" maxlength="6" placeholder="123456" required>""" else ""}
+    ${if (needsCode) """<label for="code">6-digit code shown on TV</label><input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="123456" required>""" else ""}
     <label for="url">Server URL</label>
-    <input id="url" type="url" value="$escapedUrl" placeholder="https://photos.example.com" required>
+    <input id="url" name="serverUrl" type="url" autocomplete="url" value="$escapedUrl" placeholder="https://photos.example.com" required>
     <div class="tabs">
       <button type="button" id="t-pass" class="tab ${if (!isApiKey) "active" else ""}">Email &amp; Password</button>
       <button type="button" id="t-key" class="tab ${if (isApiKey) "active" else ""}">API Key</button>
     </div>
     <div id="pass-fields" class="${if (isApiKey) "hidden" else ""}">
       <label for="email">Email</label>
-      <input id="email" type="email" placeholder="you@example.com">
+      <input id="email" name="username" type="email" autocomplete="username" placeholder="you@example.com">
       <label for="pass">Password</label>
-      <input id="pass" type="password">
+      <input id="pass" name="password" type="password" autocomplete="current-password">
     </div>
     <div id="key-fields" class="${if (!isApiKey) "hidden" else ""}">
       <label for="apikey">Immich API Key</label>
-      <input id="apikey" type="password" placeholder="Paste API key from Immich Account Settings">
+      <input id="apikey" type="password" autocomplete="off" placeholder="Paste API key from Immich Account Settings">
     </div>
     <details>
       <summary>Custom HTTP headers (optional)</summary>
@@ -733,7 +733,7 @@ document.getElementById('add-hdr').onclick = () => {
   if (hdrs.children.length >= $MAX_CUSTOM_HEADERS) return;
   const row = document.createElement('div');
   row.className = 'hdr-row';
-  row.innerHTML = '<input placeholder="Header name (e.g. CF-Access-Client-Id)" class="hn"><input placeholder="Value" type="password" class="hv"><button type="button">&times;</button>';
+  row.innerHTML = '<input placeholder="Header name (e.g. CF-Access-Client-Id)" autocomplete="off" class="hn"><input placeholder="Value" type="password" autocomplete="off" class="hv"><button type="button">&times;</button>';
   row.querySelector('button').onclick = () => row.remove();
   hdrs.appendChild(row);
 };

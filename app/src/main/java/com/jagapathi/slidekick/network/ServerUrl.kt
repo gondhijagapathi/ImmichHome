@@ -39,6 +39,17 @@ fun isLocalNetworkUrl(input: String): Boolean {
 }
 
 /**
+ * Reports whether [input] uses unencrypted `http://` to reach a non-local, non-loopback address.
+ */
+fun isCleartextPublicUrl(input: String): Boolean {
+    val parsed = normalizeServerUrl(input)?.toHttpUrlOrNull() ?: return false
+    if (!parsed.scheme.equals("http", ignoreCase = true)) return false
+    val host = parsed.host.trimEnd('.').lowercase()
+    if (host == "localhost" || host == "::1" || parseIpv4(host)?.firstOrNull() == 127) return false
+    return !isLocalNetworkUrl(input)
+}
+
+/**
  * True on Android 17+ when [serverUrl] targets a local-network host and the runtime
  * `ACCESS_LOCAL_NETWORK` permission has not been granted yet. Always false on Android 9-16.
  */

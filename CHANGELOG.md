@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-30
+
+### Added
+- Privacy Policy QR code dialog and unofficial-client notice under **Settings → Server & About**.
+- Android TV 13+ screensaver picker preview image (`android:previewImage`) and direct deep-link from TV Screensaver settings into **Settings → Screensaver** (preserving PIN/profile picker checks).
+- Non-blocking warning on the sign-in screen when entering a public unencrypted `http://` server URL.
+
+### Changed
+- Tuned Coil image caches, ExoPlayer buffers, timeline prefetching, and screensaver image decoding for low-RAM Android TV devices (`ActivityManager.isLowRamDevice`).
+- Restricted packaged resources to English (`localeFilters += "en"`) instead of shipping 75+ unused AndroidX library locales, and matched the cold-start / Android 12+ splash background to `#141824`.
+- Enabled mobile password manager autofill (`url`, `username`, `current-password`) on the local Wi-Fi QR phone pairing page while keeping the pairing code, API key, and custom header fields `autocomplete="off"`.
+
+### Fixed
+- **Android 17 (`ACCESS_LOCAL_NETWORK`):** Waited for the startup permission prompt to settle before loading returning LAN profiles, surfaced actionable guidance and an **Open app settings** action when permission is denied, and added a fallback prompt when split-horizon DNS domains fail to connect.
+- **Android TV overscan & Auth UX:** Tightened `AuthScreen` into 5% TV overscan margins, moved error text above **Sign in** so errors are always visible without scrolling past focus, and expanded overscan margins on the timeline scrubber rail, photo details drawer, month-error banner, and Live Photo pill.
+- **Startup resilience:** Broadened `AesGcmCipher` key recovery to handle `GeneralSecurityException` and `ProviderException` on flaky TV Keystores and ensured `PreferenceRepository` always unblocks the splash screen on unexpected startup failures.
+- **Places, screensaver & permissions:** Preserved `state` and `country` when deduplicating and querying Places so same-name cities stay distinct, added exponential-backoff retry when the screensaver hits transient network errors, surfaced feedback when `ACTION_DREAM_SETTINGS` cannot be opened, and stripped Media3's unused transitive `WAKE_LOCK` permission.
+
+### Removed
+- mDNS local network server discovery (**Find on LAN**).
+
 ## [3.2.0] - 2026-12-28
 
 > **Package ID change:** This is the first release published as **Slidekick** (**Slidekick for Immich** on Google Play, `com.jagapathi.slidekick`). If you previously sideloaded `ImmichHome` (`com.jagapathi.immichhome`) or `ImmichTV` (`com.jagapathi.immichtv`), install `Slidekick` as a separate app and uninstall the older build.
@@ -94,7 +115,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Owned and shared Albums and People tabs with dedicated photo grids.
 - Read-only API key login via local QR phone pairing or manual entry.
 
-[Unreleased]: https://github.com/gondhijagapathi/Slidekick/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/gondhijagapathi/Slidekick/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/gondhijagapathi/Slidekick/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/gondhijagapathi/Slidekick/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/gondhijagapathi/Slidekick/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/gondhijagapathi/Slidekick/compare/v3.0...v3.0.1

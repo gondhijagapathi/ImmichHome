@@ -17,17 +17,14 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import com.jagapathi.slidekick.model.AuthMethod
-import com.jagapathi.slidekick.network.DiscoveredServer
 import com.jagapathi.slidekick.network.PairingServerFactory
 import com.jagapathi.slidekick.network.PairingSession
 import com.jagapathi.slidekick.network.PairingSessionInfo
 import com.jagapathi.slidekick.network.PairingSubmission
-import com.jagapathi.slidekick.network.ServerDiscovery
 import com.jagapathi.slidekick.testing.FakeImmich
 import com.jagapathi.slidekick.testing.respondJson
 import com.jagapathi.slidekick.ui.navigation.Auth
 import com.jagapathi.slidekick.ui.theme.SlidekickTheme
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -64,6 +61,14 @@ class AuthScreenUiTest {
         // Default Password mode shows Email and Password fields.
         composeRule.onNodeWithText("Email").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Password").performScrollTo().assertIsDisplayed()
+
+        // Public http:// URL displays a non-blocking HTTPS warning.
+        vm.onServerUrlChange("http://photos.example.com")
+        composeRule.onNodeWithText("Prefer HTTPS", substring = true).assertIsDisplayed()
+
+        // Submitting invalid credentials renders error text above Sign in, visible without scrolling past focus.
+        composeRule.onNodeWithText("Sign in").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("Enter a valid email address.").assertIsDisplayed()
 
         // Switch to API Key mode via TV OK action -> API Key helper hint appears.
         composeRule.onNode(hasText("API Key") and hasClickAction())
@@ -112,7 +117,7 @@ class AuthScreenUiTest {
     }
 
     @Test
-    fun lanDiscoveryDialogPopulatesServerUrlAndPhonePairingDialogRestoresFocusOnCancel() {
+    fun phonePairingDialogRendersQrAndRestoresFocusOnCancel() {
         val immich = FakeImmich(handler = { respondJson("{}") })
         runBlocking { immich.repository.clearCredentials() }
         var pairingClosed = false
@@ -120,11 +125,6 @@ class AuthScreenUiTest {
         val vm = AuthViewModel(
             route = Auth(),
             sessionManager = immich.sessionManager(tempFolder.newFolder("auth-ui-2")),
-            serverDiscovery = object : ServerDiscovery {
-                override fun discover() = flowOf(
-                    DiscoveredServer("Living Room NAS", "http://192.168.1.44:2283", "v3.2.2")
-                )
-            },
             pairingServerFactory = object : PairingServerFactory {
                 override fun start(
                     prefillServerUrl: String,
@@ -148,24 +148,6 @@ class AuthScreenUiTest {
                 AuthScreen(viewModel = vm, onLoginSuccess = {})
             }
         }
-
-        // Dismissing LAN discovery dialog restores focus onto Find on LAN button.
-        composeRule.onNodeWithText("Find on LAN").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.waitUntil(timeoutMillis = 3_000L) {
-            composeRule.onAllNodes(hasText("Living Room NAS")).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("Close").performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Find on LAN").assertIsFocused()
-
-        // Selecting discovered server populates Server URL.
-        composeRule.onNodeWithText("Find on LAN").performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.waitUntil(timeoutMillis = 3_000L) {
-            composeRule.onAllNodes(hasText("Living Room NAS")).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("v3.2.2").assertIsDisplayed()
-        composeRule.onNodeWithText("Living Room NAS").performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals("http://192.168.1.44:2283", vm.serverUrl.value)
 
         // Phone pairing dialog renders QR code + 6-digit code, stops server on Cancel, and restores focus.
         composeRule.onNodeWithText("Sign in from phone").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

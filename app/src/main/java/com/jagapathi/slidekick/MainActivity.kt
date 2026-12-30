@@ -27,6 +27,8 @@ import com.jagapathi.slidekick.ui.navigation.Auth
 import com.jagapathi.slidekick.ui.navigation.Main
 import com.jagapathi.slidekick.ui.navigation.NavGraph
 import com.jagapathi.slidekick.ui.navigation.Profiles
+import com.jagapathi.slidekick.ui.navigation.Settings
+import com.jagapathi.slidekick.ui.settings.SettingsCategory
 import com.jagapathi.slidekick.ui.theme.SlidekickTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,12 +41,22 @@ class MainActivity : ComponentActivity() {
     lateinit var repository: PreferenceRepository
 
     private val relaunchTick = MutableStateFlow(0)
+    private val openScreensaverSettings = MutableStateFlow(false)
+    private val localNetworkPromptPending = MutableStateFlow(false)
+    private var startupLocalNetworkPrompted = false
+
     private val requestLocalNetworkPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            localNetworkPromptPending.value = false
+        }
 
     @OptIn(ExperimentalTvMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        startupLocalNetworkPrompted = savedInstanceState?.getBoolean(KEY_STARTUP_LAN_PROMPTED) == true
+        if (savedInstanceState == null && isScreensaverSettingsIntent(intent)) {
+            openScreensaverSettings.value = true
+        }
         keepSplashScreenUntilSettingsLoad()
 
         setContent {
@@ -52,14 +64,27 @@ class MainActivity : ComponentActivity() {
             // recompose the root theme and navigation host.
             val isLoaded by repository.isLoaded.collectAsStateWithLifecycle()
             if (!isLoaded) return@setContent
-            LaunchedEffect(Unit) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+
+            val needsStartupPrompt = remember {
+                if (startupLocalNetworkPrompted || Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+                    false
+                } else {
                     val profiles = repository.settings.value?.profiles.orEmpty()
-                    if (profiles.any { needsLocalNetworkPermission(it.credentials.serverUrl) }) {
-                        requestLocalNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                    profiles.any { needsLocalNetworkPermission(it.credentials.serverUrl) }.also { needed ->
+                        if (needed) {
+                            startupLocalNetworkPrompted = true
+                            localNetworkPromptPending.value = true
+                        }
                     }
                 }
             }
+            LaunchedEffect(needsStartupPrompt) {
+                if (needsStartupPrompt) {
+                    requestLocalNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                }
+            }
+
+            val waitingForLocalNetwork by localNetworkPromptPending.collectAsStateWithLifecycle()
             val theme by repository.theme.collectAsStateWithLifecycle()
             // Decided once: later logins, profile switches, and logouts navigate explicitly.
             // Open directly when a single unlocked profile is active; otherwise show the picker.
@@ -75,8 +100,13 @@ class MainActivity : ComponentActivity() {
                         window.setBackgroundDrawable(null)
                         onDispose {}
                     }
+                    // Wait for the initial Android 17 local-network permission prompt to settle
+                    // before mounting screens so returning LAN users don't hit an immediate failure.
+                    if (waitingForLocalNetwork) return@Surface
+
                     val navController = rememberNavController()
                     val tick by relaunchTick.collectAsStateWithLifecycle()
+                    val wantsScreensaverSettings by openScreensaverSettings.collectAsStateWithLifecycle()
 
                     // On Android 12+, Back moves the root singleTask activity to the back instead of
                     // finishing it. When reopened from the TV launcher, return to the picker if
@@ -101,22 +131,54 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // Deep-link from Android TV's Screensaver settings picker when a single unlocked
+                    // profile is active (locked or multi-profile setups still pass through Profiles first).
+                    LaunchedEffect(wantsScreensaverSettings, tick) {
+                        if (!wantsScreensaverSettings) return@LaunchedEffect
+                        val current = repository.settings.value ?: return@LaunchedEffect
+                        if (current.profiles.isEmpty()) {
+                            openScreensaverSettings.value = false
+                            return@LaunchedEffect
+                        }
+                        if (shouldShowProfilePicker(current)) return@LaunchedEffect
+                        openScreensaverSettings.value = false
+                        navController.navigate(Settings(SettingsCategory.Screensaver.name)) {
+                            launchSingleTop = true
+                        }
+                    }
+
                     NavGraph(
                         navController = navController,
                         startDestination = startDestination,
-                        activeProfile = { repository.activeProfile.value }
+                        activeProfile = { repository.activeProfile.value },
+                        consumeOpenScreensaverSettings = {
+                            val pending = openScreensaverSettings.value
+                            if (pending) openScreensaverSettings.value = false
+                            pending
+                        }
                     )
                 }
             }
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_STARTUP_LAN_PROMPTED, startupLocalNetworkPrompted)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val fromScreensaverSettings = isScreensaverSettingsIntent(intent)
+        if (fromScreensaverSettings) {
+            openScreensaverSettings.value = true
+        } else if (intent.action == Intent.ACTION_MAIN) {
+            openScreensaverSettings.value = false
+        }
         // Enforce profile picker / PIN on both launcher relaunches (ACTION_MAIN) and external
         // component launches with no action (such as Android TV's DreamService settingsActivity).
-        if (intent.action == Intent.ACTION_MAIN || intent.action == null) {
+        if (intent.action == Intent.ACTION_MAIN || intent.action == null || fromScreensaverSettings) {
             relaunchTick.value++
         }
     }
@@ -137,6 +199,12 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val KEY_STARTUP_LAN_PROMPTED = "startup_local_network_prompted"
+        private const val SCREENSAVER_SETTINGS_ALIAS_SUFFIX = ".ScreensaverSettingsActivity"
+
+        internal fun isScreensaverSettingsIntent(intent: Intent?): Boolean =
+            intent?.component?.className?.endsWith(SCREENSAVER_SETTINGS_ALIAS_SUFFIX) == true
+
         internal fun shouldShowProfilePicker(settings: AppSettings): Boolean {
             val active = settings.activeProfile
             return settings.profiles.isNotEmpty() &&

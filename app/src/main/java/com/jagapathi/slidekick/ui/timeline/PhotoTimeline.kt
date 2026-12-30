@@ -80,6 +80,7 @@ import coil3.size.Precision
 import coil3.size.Scale
 import coil3.size.Size as CoilSize
 import com.jagapathi.slidekick.R
+import com.jagapathi.slidekick.di.isLowRamDevice
 import com.jagapathi.slidekick.model.TimelineQuery
 import com.jagapathi.slidekick.ui.components.ColumnFocus
 import com.jagapathi.slidekick.ui.components.ErrorMessage
@@ -218,16 +219,24 @@ private fun TimelineContent(
     onViewerOpenChange: (Boolean) -> Unit,
     header: (@Composable () -> Unit)?
 ) {
+    val context = LocalPlatformContext.current
+    val isLowRam = remember(context) { context.isLowRamDevice() }
     // Keep ~2 rows pre-composed ahead (via pausable prefetch during idle frame time) and ~1 row
-    // behind so reversing direction doesn't recompose or tear down tiles.
-    val cacheWindow = remember { LazyLayoutCacheWindow(ahead = CacheWindowAhead, behind = CacheWindowBehind) }
+    // behind so reversing direction doesn't recompose or tear down tiles; halve on low-RAM sticks.
+    val cacheWindow = remember(isLowRam) {
+        if (isLowRam) {
+            LazyLayoutCacheWindow(ahead = LowRamCacheWindowAhead, behind = LowRamCacheWindowBehind)
+        } else {
+            LazyLayoutCacheWindow(ahead = CacheWindowAhead, behind = CacheWindowBehind)
+        }
+    }
+    val prefetchAheadRows = if (isLowRam) LowRamPrefetchAheadRows else PrefetchAheadRows
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val currentLayout by rememberUpdatedState(layout)
     // List indices are shifted by one when there's a header above the photos.
     val itemOffset = if (header != null) 1 else 0
 
-    val context = LocalPlatformContext.current
     val imageLoader = remember(context) { SingletonImageLoader.get(context) }
     val density = LocalDensity.current
     val initialWindowWidthPx = LocalWindowInfo.current.containerSize.width
@@ -305,7 +314,7 @@ private fun TimelineContent(
 
     // Warm Coil's disk and memory caches for a few rows ahead in the scroll direction using the
     // exact same request size and cache key as AssetTile.
-    LaunchedEffect(listState, itemOffset, apiBaseUrl, tileSize) {
+    LaunchedEffect(listState, itemOffset, apiBaseUrl, tileSize, prefetchAheadRows) {
         val inFlight = HashMap<String, Disposable>()
         var previousFirst = -1
         try {
@@ -329,10 +338,10 @@ private fun TimelineContent(
                 if (jumpedFar || listState.isScrollInProgress) {
                     delay(PrefetchDelayMillis)
                 }
-                val startRow = (first - if (scrollingUp) PrefetchAheadRows else PrefetchBehindRows).coerceAtLeast(0)
-                val endRow = (last + if (scrollingUp) PrefetchBehindRows else PrefetchAheadRows)
+                val startRow = (first - if (scrollingUp) prefetchAheadRows else PrefetchBehindRows).coerceAtLeast(0)
+                val endRow = (last + if (scrollingUp) PrefetchBehindRows else prefetchAheadRows)
                     .coerceAtMost(snapLayout.rows.lastIndex)
-                val desired = HashSet<String>(PrefetchAheadRows * TimelineDefaults.Columns + TimelineDefaults.Columns)
+                val desired = HashSet<String>(prefetchAheadRows * TimelineDefaults.Columns + TimelineDefaults.Columns)
                 // Keep already-in-flight prefetches for rows that just scrolled into view; cancelling
                 // them would abort the shared DeDupeConcurrentRequestStrategy network call.
                 var keepInFlight: HashSet<String>? = null
@@ -547,7 +556,7 @@ private fun TimelineContent(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = TimelineDefaults.HorizontalPadding, vertical = 16.dp)
+                .padding(horizontal = TimelineDefaults.HorizontalPadding, vertical = 28.dp)
         ) {
             var retryFocused by remember { mutableStateOf(false) }
             var displayedMonthError by remember { mutableStateOf(monthError) }
@@ -827,9 +836,12 @@ private const val HeaderKey = "header"
 private const val MonthLoadDelayMillis = 150L
 private const val PrefetchDelayMillis = 80L
 private const val PrefetchAheadRows = 4
+private const val LowRamPrefetchAheadRows = 2
 private const val PrefetchBehindRows = 1
 private val CacheWindowAhead = 280.dp
 private val CacheWindowBehind = 140.dp
+private val LowRamCacheWindowAhead = 140.dp
+private val LowRamCacheWindowBehind = 70.dp
 
 private val TileFocusBorderWidth = 3.dp
 // Grows into the gap around the tile, leaving about 1dp between its outline and the next tile.
@@ -838,7 +850,7 @@ private val TileFocusGrowth = TimelineDefaults.TileSpacing - TileFocusBorderWidt
 internal object TimelineDefaults {
     const val Columns = 7
     val HorizontalPadding = 48.dp
-    val ScrubberWidth = 72.dp
+    val ScrubberWidth = 104.dp
     val TileSpacing = 6.dp
     val TileShape = RoundedCornerShape(4.dp)
 }

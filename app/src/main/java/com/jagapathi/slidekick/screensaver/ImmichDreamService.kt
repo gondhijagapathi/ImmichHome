@@ -29,6 +29,7 @@ import com.jagapathi.slidekick.data.AppSettings
 import com.jagapathi.slidekick.data.PhotoQuality
 import com.jagapathi.slidekick.data.PreferenceRepository
 import com.jagapathi.slidekick.data.ScreensaverPreferences
+import com.jagapathi.slidekick.di.isLowRamDevice
 import com.jagapathi.slidekick.model.ImmichCredentials
 import com.jagapathi.slidekick.network.AuthInterceptor
 import com.jagapathi.slidekick.network.ImmichApiConfig
@@ -40,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -76,6 +78,8 @@ class ImmichDreamService : DreamService() {
     private var lifecycleOwner: DreamLifecycleOwner? = null
     private var dreamScope: CoroutineScope? = null
     private var refreshJob: Job? = null
+    private var retryJob: Job? = null
+    private var consecutiveErrors = 0
     private var isolatedLoader: ImageLoader? = null
     private var isolatedClient: OkHttpClient? = null
     private var boundTarget: RefreshTarget? = null
@@ -126,12 +130,14 @@ class ImmichDreamService : DreamService() {
                 when (val access = feedLoader.evaluateAccess(settings)) {
                     ScreensaverAccess.Disabled -> {
                         refreshJob?.cancel()
+                        cancelScheduledRetry()
                         inFlightTarget = null
                         uiState = ScreensaverUiState.Message(R.string.screensaver_disabled_hint)
                         releaseIsolatedLoader()
                     }
                     ScreensaverAccess.PinLocked -> {
                         refreshJob?.cancel()
+                        cancelScheduledRetry()
                         inFlightTarget = null
                         uiState = ScreensaverUiState.Message(R.string.screensaver_pin_locked_hint)
                         releaseIsolatedLoader()
@@ -169,6 +175,7 @@ class ImmichDreamService : DreamService() {
     override fun onDetachedFromWindow() {
         refreshJob?.cancel()
         refreshJob = null
+        cancelScheduledRetry()
         inFlightTarget = null
         dreamScope?.cancel()
         dreamScope = null
@@ -181,6 +188,8 @@ class ImmichDreamService : DreamService() {
 
     private fun launchRefresh(scope: CoroutineScope, targetOverride: RefreshTarget? = null) {
         refreshJob?.cancel()
+        retryJob?.cancel()
+        retryJob = null
         inFlightTarget = targetOverride
         var launchedJob: Job? = null
         launchedJob = scope.launch {
@@ -197,14 +206,17 @@ class ImmichDreamService : DreamService() {
                 inFlightTarget = expectedTarget
                 when (val result = feedLoader.loadFeed(settings)) {
                     ScreensaverFeedResult.Disabled -> {
+                        consecutiveErrors = 0
                         uiState = ScreensaverUiState.Message(R.string.screensaver_disabled_hint)
                         releaseIsolatedLoader()
                     }
                     ScreensaverFeedResult.PinLocked -> {
+                        consecutiveErrors = 0
                         uiState = ScreensaverUiState.Message(R.string.screensaver_pin_locked_hint)
                         releaseIsolatedLoader()
                     }
                     ScreensaverFeedResult.Empty -> {
+                        consecutiveErrors = 0
                         uiState = ScreensaverUiState.Message(R.string.screensaver_empty_hint)
                         releaseIsolatedLoader()
                     }
@@ -212,9 +224,11 @@ class ImmichDreamService : DreamService() {
                         // Keep currently playing photos only if the same credentials are still active.
                         if (uiState !is ScreensaverUiState.Playing) {
                             uiState = ScreensaverUiState.Message(R.string.screensaver_error_hint)
+                            scheduleRetry(scope)
                         }
                     }
                     is ScreensaverFeedResult.Ready -> {
+                        consecutiveErrors = 0
                         val nextTarget = RefreshTarget(
                             credentials = result.credentials,
                             preferences = result.preferences,
@@ -242,6 +256,7 @@ class ImmichDreamService : DreamService() {
             } catch (_: Exception) {
                 if (uiState !is ScreensaverUiState.Playing) {
                     uiState = ScreensaverUiState.Message(R.string.screensaver_error_hint)
+                    scheduleRetry(scope)
                 }
             } finally {
                 if (refreshJob === launchedJob) {
@@ -252,8 +267,26 @@ class ImmichDreamService : DreamService() {
         refreshJob = launchedJob
     }
 
+    private fun scheduleRetry(scope: CoroutineScope) {
+        retryJob?.cancel()
+        val shift = consecutiveErrors.coerceAtMost(MAX_RETRY_BACKOFF_SHIFT)
+        val delayMillis = (INITIAL_RETRY_DELAY_MILLIS shl shift).coerceAtMost(MAX_RETRY_DELAY_MILLIS)
+        consecutiveErrors++
+        retryJob = scope.launch {
+            delay(delayMillis)
+            launchRefresh(scope)
+        }
+    }
+
+    private fun cancelScheduledRetry() {
+        retryJob?.cancel()
+        retryJob = null
+        consecutiveErrors = 0
+    }
+
     @OptIn(ExperimentalCoilApi::class)
     private fun buildIsolatedLoader(credentials: ImmichCredentials): Pair<OkHttpClient, ImageLoader> {
+        val lowRam = applicationContext.isLowRamDevice()
         val pinnedConfig = object : ImmichApiConfig {
             override val credentials: ImmichCredentials = credentials
             override val baseUrl: String = credentials.serverUrl
@@ -275,10 +308,13 @@ class ImmichDreamService : DreamService() {
                     )
                 )
             }
-            .allowRgb565(false)
+            .allowRgb565(lowRam)
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(applicationContext, DREAM_MEMORY_CACHE_PERCENT)
+                    .maxSizePercent(
+                        applicationContext,
+                        if (lowRam) LOW_RAM_DREAM_MEMORY_CACHE_PERCENT else DREAM_MEMORY_CACHE_PERCENT
+                    )
                     .build()
             }
             // Memory-only so screensaver photos never touch the shared disk cache.
@@ -349,5 +385,9 @@ class ImmichDreamService : DreamService() {
     private companion object {
         const val SETTINGS_WAIT_MILLIS = 5_000L
         const val DREAM_MEMORY_CACHE_PERCENT = 0.15
+        const val LOW_RAM_DREAM_MEMORY_CACHE_PERCENT = 0.08
+        const val INITIAL_RETRY_DELAY_MILLIS = 15_000L
+        const val MAX_RETRY_DELAY_MILLIS = 300_000L
+        const val MAX_RETRY_BACKOFF_SHIFT = 4
     }
 }

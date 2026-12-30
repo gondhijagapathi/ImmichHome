@@ -39,7 +39,9 @@ fun PlaceScreen(
     country: String?,
     onSignInAgain: () -> Unit
 ) {
-    val viewModel = hiltViewModel<PlaceViewModel, PlaceViewModel.Factory> { factory -> factory.create(city) }
+    val viewModel = hiltViewModel<PlaceViewModel, PlaceViewModel.Factory> { factory ->
+        factory.create(city = city, state = state, country = country)
+    }
     val uiState by viewModel.state.collectAsStateWithLifecycle()
 
     Surface(modifier = Modifier.fillMaxSize()) {

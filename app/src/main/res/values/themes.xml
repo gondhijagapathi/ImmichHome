@@ -1,4 +1,7 @@
 <resources>
 
-    <style name="Theme.Slidekick" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.Slidekick" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
+        <item name="android:colorBackground">@color/ic_launcher_background</item>
+    </style>
 </resources>

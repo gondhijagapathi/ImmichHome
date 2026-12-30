@@ -94,24 +94,30 @@ class SearchViewModelTest {
                     ${cityAsset("a4", "  ")},
                     ${cityAsset("a5", "Paris", country = "France", trashed = true)},
                     ${cityAsset("a6", "Rome", country = "Italy", archived = true)},
-                    ${cityAsset("a7", "SecretCity", country = "Nowhere", visibility = "locked")}
+                    ${cityAsset("a7", "SecretCity", country = "Nowhere", visibility = "locked")},
+                    ${cityAsset("a8", "Paris", state = "Île-de-France", country = "France")},
+                    ${cityAsset("a9", "Paris", state = "Texas", country = "United States")}
                 ]"""
             )
         }
 
         val ready = viewModel.placesState.await { it is PlacesUiState.Ready } as PlacesUiState.Ready
-        assertEquals(listOf("Bengaluru", "Tokyo"), ready.places.map { it.city })
+        assertEquals(listOf("Bengaluru", "Paris", "Paris", "Tokyo"), ready.places.map { it.city })
         assertEquals("Karnataka, India", ready.places[0].subtitle)
-        assertEquals("Japan", ready.places[1].subtitle)
+        assertEquals("Île-de-France, France", ready.places[1].subtitle)
+        assertEquals("Texas, United States", ready.places[2].subtitle)
+        assertEquals("Japan", ready.places[3].subtitle)
         assertEquals(
             "http://immich.local/api/assets/a2/thumbnail?size=thumbnail",
             ready.places[0].coverUrl
         )
 
         val rows = placeRows(ready.places, columns = 5)
-        assertEquals(0, rows.columnOf("bengaluru"))
-        assertEquals(1, rows.columnOf("tokyo"))
-        assertNull(rows.below("bengaluru", 0))
+        assertEquals(0, rows.columnOf(ready.places[0].id))
+        assertEquals(1, rows.columnOf(ready.places[1].id))
+        assertEquals(2, rows.columnOf(ready.places[2].id))
+        assertEquals(3, rows.columnOf(ready.places[3].id))
+        assertNull(rows.below(ready.places[0].id, 0))
     }
 
     @Test

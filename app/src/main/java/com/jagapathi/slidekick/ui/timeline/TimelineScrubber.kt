@@ -341,9 +341,9 @@ private fun YearLabels(
 }
 
 private val RailWidth = TimelineDefaults.ScrubberWidth
-private val RailVerticalPadding = 24.dp
-private val YearLabelStart = 11.dp
-private val TrackX = 54.dp
+private val RailVerticalPadding = 28.dp
+private val YearLabelStart = 10.dp
+private val TrackX = 48.dp
 private val ThumbWidth = 18.dp
 private val ThumbHeight = 4.dp
 private val FocusedThumbWidth = 22.dp

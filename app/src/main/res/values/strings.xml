@@ -206,6 +206,7 @@
     <string name="screensaver_preview">Preview screensaver</string>
     <string name="screensaver_open_system_settings">Open TV screensaver settings</string>
     <string name="screensaver_system_settings_hint">Select Slidekick in Android TV Settings → Device Preferences → Screen saver.</string>
+    <string name="screensaver_system_settings_unavailable">Couldn\'t open TV screensaver settings automatically. Open Android TV Settings → Device Preferences → Screen saver manually.</string>
     <string name="screensaver_disabled_hint">Enable Screensaver in Slidekick Settings to display your photos here.</string>
     <string name="screensaver_pin_locked_hint">Screensaver paused because this profile is PIN-locked.</string>
     <string name="screensaver_empty_hint">No photos found for the selected screensaver source.</string>
@@ -218,7 +219,10 @@
     <string name="auth_error_empty_api_key">Enter your Immich API key.</string>
     <string name="auth_error_invalid_api_key">Invalid or revoked API key.</string>
     <string name="auth_error_invalid_api_key_format">API key contains invalid characters.</string>
-    <string name="auth_find_on_lan">Find on LAN</string>
+    <string name="auth_local_network_denied_login">Local network permission is needed to connect to a local Immich server. Allow it in Android TV app settings and try again.</string>
+    <string name="auth_local_network_denied_pairing">Local network permission is needed to sign in from your phone over Wi-Fi. Allow it in Android TV app settings and try again.</string>
+    <string name="auth_open_app_settings">Open app settings</string>
+    <string name="auth_public_http_warning">Using unencrypted HTTP over a public address. Prefer HTTPS if your server supports it.</string>
     <string name="auth_pair_from_phone">Sign in from phone</string>
     <string name="auth_custom_headers">Custom HTTP headers</string>
     <string name="auth_custom_headers_count">Custom HTTP headers (%1$d)</string>
@@ -241,10 +245,6 @@
         <item quantity="one">You can add up to %1$d custom header.</item>
         <item quantity="other">You can add up to %1$d custom headers.</item>
     </plurals>
-    <string name="discovery_title">Find Immich on local network</string>
-    <string name="discovery_scanning">Scanning your local network for Immich servers…</string>
-    <string name="discovery_empty">No Immich servers found automatically. You can enter the address manually or sign in from your phone.</string>
-    <string name="discovery_rescan">Scan again</string>
     <string name="pairing_title">Sign in from your phone</string>
     <string name="pairing_starting">Starting phone sign-in…</string>
     <string name="pairing_subtitle">Scan this QR code with your phone on the same Wi-Fi network to enter your server URL, password or API key, and custom headers.</string>
@@ -282,8 +282,13 @@
     <string name="settings_cache_cleared">Photo cache cleared.</string>
     <string name="settings_app_section">App</string>
     <string name="settings_app_version">Slidekick %1$s (build %2$d)</string>
+    <string name="settings_app_disclaimer">Unofficial, open-source Android TV client for self-hosted Immich. Not affiliated with Immich.</string>
     <string name="settings_source_code">Source code on GitHub</string>
     <string name="settings_source_code_qr_title">Source code on GitHub</string>
     <string name="settings_source_code_qr_subtitle">Scan with your phone to view Slidekick\'s source code, documentation, and issue tracker on GitHub.</string>
     <string name="settings_source_code_qr_content_description">QR code for the Slidekick GitHub repository</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_privacy_policy_qr_title">Privacy policy</string>
+    <string name="settings_privacy_policy_qr_subtitle">Scan with your phone to read Slidekick\'s privacy policy.</string>
+    <string name="settings_privacy_policy_qr_content_description">QR code for the Slidekick privacy policy</string>
 </resources>

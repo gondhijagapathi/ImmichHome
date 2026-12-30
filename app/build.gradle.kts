@@ -19,8 +19,13 @@ android {
         applicationId = "com.jagapathi.slidekick"
         minSdk = 28
         targetSdk = 37
-        versionCode = 7
-        versionName = "3.2.0"
+        versionCode = 8
+        versionName = "3.3.0"
+    }
+
+    androidResources {
+        // Ship only the locales Slidekick actually translates instead of 75+ AndroidX library locales.
+        localeFilters += listOf("en")
     }
 
     // Omit Google's encrypted dependency-tree signing block so APKs are reproducible and pass

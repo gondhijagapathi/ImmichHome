@@ -46,13 +46,19 @@ class PairingServerTest {
                 val body = res.body.string()
                 assertTrue(body.contains("Slidekick"))
                 assertTrue(body.contains("novalidate"))
+                assertTrue(body.contains("""autocomplete="url""""))
+                assertTrue(body.contains("""autocomplete="username""""))
+                assertTrue(body.contains("""autocomplete="current-password""""))
+                assertTrue(body.contains("""id="apikey" type="password" autocomplete="off""""))
                 // Prefilled URL must be HTML-escaped to prevent XSS.
                 assertTrue(body.contains("&lt;script&gt;"))
             }
 
             client.newCall(Request.Builder().url(session.info.manualUrl + "/").get().build()).execute().use { res ->
                 assertEquals(200, res.code)
-                assertTrue(res.body.string().contains("6-digit code"))
+                val manualBody = res.body.string()
+                assertTrue(manualBody.contains("6-digit code"))
+                assertTrue(manualBody.contains("""id="code" inputmode="numeric" maxlength="6" autocomplete="off""""))
             }
 
             client.newCall(Request.Builder().url(session.info.manualUrl + "/pair/wrong-token").get().build())

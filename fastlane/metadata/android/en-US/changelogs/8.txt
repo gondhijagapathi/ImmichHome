@@ -1,0 +1,4 @@
+- Removed mDNS local server discovery for a simpler, more compact sign-in screen.
+- Fixed Android 17 local-network permission startup/denial flows and split-horizon DNS sign-in.
+- Improved TV overscan margins, Keystore startup resilience, and low-RAM TV memory usage.
+- Preserved state/country in Places, added screensaver retry & picker preview, enabled phone pairing autofill, and stripped unused WAKE_LOCK/locales.

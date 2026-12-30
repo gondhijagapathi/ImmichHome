@@ -1,8 +1,12 @@
 package com.jagapathi.slidekick.ui.auth
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -15,13 +19,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -64,8 +67,8 @@ import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import com.jagapathi.slidekick.R
 import com.jagapathi.slidekick.model.AuthMethod
-import com.jagapathi.slidekick.network.DiscoveredServer
 import com.jagapathi.slidekick.network.PairingSessionInfo
+import com.jagapathi.slidekick.network.isCleartextPublicUrl
 import com.jagapathi.slidekick.network.needsLocalNetworkPermission
 import com.jagapathi.slidekick.ui.components.CustomHeadersDialog
 import com.jagapathi.slidekick.ui.components.QrCodeBox
@@ -76,7 +79,6 @@ import kotlinx.coroutines.delay
 
 private enum class PendingLanAction {
     Login,
-    Discovery,
     Pairing
 }
 
@@ -95,33 +97,54 @@ fun AuthScreen(
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val loginSuccessProfileId by viewModel.loginSuccessProfileId.collectAsStateWithLifecycle()
-    val discoveredServers by viewModel.discoveredServers.collectAsStateWithLifecycle()
-    val isDiscovering by viewModel.isDiscovering.collectAsStateWithLifecycle()
-    val discoveryCompleted by viewModel.discoveryCompleted.collectAsStateWithLifecycle()
     val pairingState by viewModel.pairingState.collectAsStateWithLifecycle()
+    val localNetworkRetryTick by viewModel.localNetworkRetryTick.collectAsStateWithLifecycle()
 
-    var showDiscoveryDialog by remember { mutableStateOf(false) }
     var showHeadersDialog by remember { mutableStateOf(false) }
     var pendingLanAction by remember { mutableStateOf<PendingLanAction?>(null) }
+    var showLocalNetworkSettingsAction by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
+
+    fun hasLocalNetworkPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return true
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
     val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) {
+    ) { granted ->
         val action = pendingLanAction
         pendingLanAction = null
+        if (!granted) {
+            showLocalNetworkSettingsAction = true
+            viewModel.onLocalNetworkPermissionDenied(forPairing = action == PendingLanAction.Pairing)
+            return@rememberLauncherForActivityResult
+        }
+        showLocalNetworkSettingsAction = false
         when (action) {
-            PendingLanAction.Login -> viewModel.login()
-            PendingLanAction.Discovery -> {
-                showDiscoveryDialog = true
-                viewModel.startDiscovery()
-            }
+            PendingLanAction.Login -> viewModel.login(hasRetriedLocalNetwork = true)
             PendingLanAction.Pairing -> viewModel.startPhonePairing()
             null -> Unit
         }
     }
 
-    val lanDiscoveryFocusRequester = remember { FocusRequester() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (showLocalNetworkSettingsAction && hasLocalNetworkPermission()) {
+            showLocalNetworkSettingsAction = false
+            viewModel.clearError()
+        }
+    }
+
+    LaunchedEffect(localNetworkRetryTick) {
+        if (localNetworkRetryTick == 0) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN && !hasLocalNetworkPermission()) {
+            pendingLanAction = PendingLanAction.Login
+            localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }
+    }
+
     val phonePairingFocusRequester = remember { FocusRequester() }
     val customHeadersFocusRequester = remember { FocusRequester() }
     val serverUrlFocusRequester = remember { FocusRequester() }
@@ -130,8 +153,6 @@ fun AuthScreen(
     val apiKeyFocusRequester = remember { FocusRequester() }
 
     var hadHeadersDialog by remember { mutableStateOf(false) }
-    var hadDiscoveryDialog by remember { mutableStateOf(false) }
-    var selectedServerFromDiscovery by remember { mutableStateOf(false) }
     var hadPairingDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -153,25 +174,6 @@ fun AuthScreen(
             if (!customHeadersFocusRequester.tryRequestFocus()) {
                 withFrameNanos { }
                 customHeadersFocusRequester.tryRequestFocus()
-            }
-        }
-    }
-
-    LaunchedEffect(showDiscoveryDialog) {
-        if (showDiscoveryDialog) {
-            hadDiscoveryDialog = true
-        } else if (hadDiscoveryDialog) {
-            hadDiscoveryDialog = false
-            val target = if (selectedServerFromDiscovery) {
-                selectedServerFromDiscovery = false
-                if (authMethod == AuthMethod.ApiKey) apiKeyFocusRequester else emailFocusRequester
-            } else {
-                lanDiscoveryFocusRequester
-            }
-            withFrameNanos { }
-            if (!target.tryRequestFocus()) {
-                withFrameNanos { }
-                target.tryRequestFocus()
             }
         }
     }
@@ -198,13 +200,8 @@ fun AuthScreen(
         onLoginSuccess(profileId)
     }
 
-    fun hasLocalNetworkPermission(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return true
-        return ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) ==
-            PackageManager.PERMISSION_GRANTED
-    }
-
     val submitLogin = {
+        showLocalNetworkSettingsAction = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
             context.needsLocalNetworkPermission(serverUrl)
         ) {
@@ -215,17 +212,8 @@ fun AuthScreen(
         }
     }
 
-    val openLanDiscovery = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN && !hasLocalNetworkPermission()) {
-            pendingLanAction = PendingLanAction.Discovery
-            localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-        } else {
-            showDiscoveryDialog = true
-            viewModel.startDiscovery()
-        }
-    }
-
     val openPhonePairing = {
+        showLocalNetworkSettingsAction = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN && !hasLocalNetworkPermission()) {
             pendingLanAction = PendingLanAction.Pairing
             localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
@@ -234,16 +222,31 @@ fun AuthScreen(
         }
     }
 
+    val openAppSettings = {
+        try {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null)
+                )
+            )
+        } catch (_: ActivityNotFoundException) {
+        } catch (_: SecurityException) {
+        }
+    }
+
+    val showPublicHttpWarning = remember(serverUrl) { isCleartextPublicUrl(serverUrl) }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 48.dp, vertical = 20.dp),
+            .padding(horizontal = 48.dp, vertical = 28.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 520.dp)
+                .widthIn(max = 540.dp)
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -252,14 +255,14 @@ fun AuthScreen(
                 Image(
                     painter = painterResource(R.drawable.ic_launcher_foreground),
                     contentDescription = null,
-                    modifier = Modifier.size(52.dp)
+                    modifier = Modifier.size(44.dp)
                 )
                 Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.headlineMedium
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             val subtitle = when {
                 !viewModel.resetPinForName.isNullOrBlank() ->
                     stringResource(R.string.auth_subtitle_reset_pin, viewModel.resetPinForName)
@@ -276,32 +279,13 @@ fun AuthScreen(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Quick TV onboarding shortcuts: LAN discovery & QR phone sign-in.
+            // Quick TV sign-in helpers: QR phone pairing & optional reverse-proxy HTTP headers.
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                OutlinedButton(
-                    onClick = openLanDiscovery,
-                    enabled = !isLoading,
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(lanDiscoveryFocusRequester)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_wifi),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.auth_find_on_lan),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
                 OutlinedButton(
                     onClick = openPhonePairing,
                     enabled = !isLoading,
@@ -321,9 +305,32 @@ fun AuthScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                OutlinedButton(
+                    onClick = { showHeadersDialog = true },
+                    enabled = !isLoading,
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(customHeadersFocusRequester)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_tune),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (customHeaders.isEmpty()) {
+                            stringResource(R.string.auth_custom_headers)
+                        } else {
+                            stringResource(R.string.auth_custom_headers_count, customHeaders.size)
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Auth method switcher (Email & Password vs API Key for OIDC/SSO or scoped keys).
             Row(
@@ -334,23 +341,32 @@ fun AuthScreen(
                     label = stringResource(R.string.auth_mode_password),
                     selected = authMethod == AuthMethod.SessionToken,
                     enabled = !isLoading,
-                    onClick = { viewModel.onAuthMethodChange(AuthMethod.SessionToken) },
+                    onClick = {
+                        showLocalNetworkSettingsAction = false
+                        viewModel.onAuthMethodChange(AuthMethod.SessionToken)
+                    },
                     modifier = Modifier.weight(1f)
                 )
                 AuthModeOption(
                     label = stringResource(R.string.auth_mode_api_key),
                     selected = authMethod == AuthMethod.ApiKey,
                     enabled = !isLoading,
-                    onClick = { viewModel.onAuthMethodChange(AuthMethod.ApiKey) },
+                    onClick = {
+                        showLocalNetworkSettingsAction = false
+                        viewModel.onAuthMethodChange(AuthMethod.ApiKey)
+                    },
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             TvTextField(
                 value = serverUrl,
-                onValueChange = viewModel::onServerUrlChange,
+                onValueChange = {
+                    showLocalNetworkSettingsAction = false
+                    viewModel.onServerUrlChange(it)
+                },
                 label = stringResource(R.string.auth_server_url),
                 placeholder = stringResource(R.string.auth_server_url_placeholder),
                 enabled = !isLoading,
@@ -362,7 +378,18 @@ fun AuthScreen(
                 modifier = Modifier.focusRequester(serverUrlFocusRequester)
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            if (showPublicHttpWarning) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.auth_public_http_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             when (authMethod) {
                 AuthMethod.SessionToken -> {
@@ -380,7 +407,7 @@ fun AuthScreen(
                         modifier = Modifier.focusRequester(emailFocusRequester)
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     TvTextField(
                         value = password,
@@ -413,7 +440,7 @@ fun AuthScreen(
                         hideKeyboardOnDone = true,
                         modifier = Modifier.focusRequester(apiKeyFocusRequester)
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = stringResource(R.string.auth_api_key_hint),
                         style = MaterialTheme.typography.bodySmall,
@@ -424,31 +451,23 @@ fun AuthScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            OutlinedButton(
-                onClick = { showHeadersDialog = true },
-                enabled = !isLoading,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(customHeadersFocusRequester)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_tune),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+            errorMessage?.let { message ->
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = if (customHeaders.isEmpty()) {
-                        stringResource(R.string.auth_custom_headers)
-                    } else {
-                        stringResource(R.string.auth_custom_headers_count, customHeaders.size)
-                    }
+                    text = message.asString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
                 )
+                if (showLocalNetworkSettingsAction) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(onClick = openAppSettings) {
+                        Text(stringResource(R.string.auth_open_app_settings))
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Button(
                 onClick = submitLogin,
@@ -467,16 +486,6 @@ fun AuthScreen(
                     }
                 }
             }
-
-            errorMessage?.let { message ->
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = message.asString(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center
-                )
-            }
         }
     }
 
@@ -489,30 +498,12 @@ fun AuthScreen(
         )
     }
 
-    if (showDiscoveryDialog) {
-        LanDiscoveryDialog(
-            servers = discoveredServers,
-            isDiscovering = isDiscovering,
-            discoveryCompleted = discoveryCompleted,
-            onSelect = { server ->
-                selectedServerFromDiscovery = true
-                showDiscoveryDialog = false
-                viewModel.selectDiscoveredServer(server)
-            },
-            onRescan = viewModel::startDiscovery,
-            onDismiss = {
-                showDiscoveryDialog = false
-                viewModel.stopDiscovery()
-            }
-        )
-    }
-
     if (isPairingDialogOpen) {
         PhonePairingDialog(
             state = pairingState,
             remainingMillisProvider = viewModel::remainingPairingMillis,
             onExpired = viewModel::onPairingExpired,
-            onRetry = viewModel::startPhonePairing,
+            onRetry = openPhonePairing,
             onDismiss = viewModel::stopPhonePairing
         )
     }
@@ -560,146 +551,6 @@ private fun AuthModeOption(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun LanDiscoveryDialog(
-    servers: List<DiscoveredServer>,
-    isDiscovering: Boolean,
-    discoveryCompleted: Boolean,
-    onSelect: (DiscoveredServer) -> Unit,
-    onRescan: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val firstItemFocus = remember { FocusRequester() }
-    val closeFocus = remember { FocusRequester() }
-
-    LaunchedEffect(servers.isNotEmpty(), isDiscovering) {
-        val target = if (servers.isNotEmpty()) firstItemFocus else closeFocus
-        if (!target.tryRequestFocus()) {
-            withFrameNanos { }
-            target.tryRequestFocus()
-        }
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier
-                .widthIn(min = 480.dp, max = 620.dp)
-                .padding(24.dp)
-        ) {
-            Column(modifier = Modifier.padding(28.dp)) {
-                Text(
-                    text = stringResource(R.string.discovery_title),
-                    style = MaterialTheme.typography.headlineSmall
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (isDiscovering) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text(
-                            text = stringResource(R.string.discovery_scanning),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-
-                if (servers.isNotEmpty()) {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 220.dp)
-                    ) {
-                        items(servers, key = { it.url }) { server ->
-                            val isFirst = servers.firstOrNull() == server
-                            Surface(
-                                onClick = { onSelect(server) },
-                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
-                                colors = ClickableSurfaceDefaults.colors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    focusedContainerColor = MaterialTheme.colorScheme.onSurface,
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                    focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface
-                                ),
-                                shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .then(if (isFirst) Modifier.focusRequester(firstItemFocus) else Modifier)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = server.name,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = server.url,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    server.version?.let { ver ->
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Text(
-                                            text = ver,
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else if (!isDiscovering && discoveryCompleted) {
-                    Text(
-                        text = stringResource(R.string.discovery_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    if (!isDiscovering) {
-                        OutlinedButton(onClick = onRescan) {
-                            Text(stringResource(R.string.discovery_rescan))
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                    }
-                    Button(
-                        onClick = onDismiss,
-                        modifier = Modifier.focusRequester(closeFocus)
-                    ) {
-                        Text(stringResource(R.string.close))
-                    }
-                }
-            }
         }
     }
 }

@@ -58,7 +58,9 @@ sealed interface PlaceUiState {
  */
 @HiltViewModel(assistedFactory = PlaceViewModel.Factory::class)
 class PlaceViewModel @AssistedInject constructor(
-    @Assisted val city: String,
+    @Assisted("city") val city: String,
+    @Assisted("state") val stateName: String? = null,
+    @Assisted("country") val country: String? = null,
     private val apiService: ImmichApiService,
     private val repository: PreferenceRepository,
     private val videoPlayerFactory: VideoPlayerFactory
@@ -66,7 +68,11 @@ class PlaceViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(city: String): PlaceViewModel
+        fun create(
+            @Assisted("city") city: String,
+            @Assisted("state") state: String?,
+            @Assisted("country") country: String?
+        ): PlaceViewModel
     }
 
     val viewerPreferences = repository.viewerPreferences
@@ -112,7 +118,12 @@ class PlaceViewModel @AssistedInject constructor(
     private suspend fun loadFirstPage(): PlaceUiState = try {
         val serverUrl = apiService.baseUrl ?: throw IllegalStateException("Server URL not configured")
         val apiBaseUrl = ImmichApiService.apiBaseUrl(serverUrl)
-        val response = apiService.searchMetadata(city = city, page = 1)
+        val response = apiService.searchMetadata(
+            city = city,
+            state = stateName,
+            country = country,
+            page = 1
+        )
         val items = withContext(Dispatchers.Default) {
             val seen = HashSet<String>(response.assets.items.size)
             response.assets.items.mapNotNull { dto ->
@@ -160,6 +171,8 @@ class PlaceViewModel @AssistedInject constructor(
                 try {
                     val response = apiService.searchMetadata(
                         city = city,
+                        state = stateName,
+                        country = country,
                         page = if (cursor != null) null else page,
                         cursor = cursor
                     )

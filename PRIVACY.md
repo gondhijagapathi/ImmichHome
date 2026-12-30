@@ -39,7 +39,7 @@ To connect to your Immich server and remember your TV preferences, Slidekick sto
 Slidekick requests only the permissions required for its core Android TV features:
 
 - **`INTERNET` and `ACCESS_NETWORK_STATE`:** Required to connect to your configured Immich server and display your photos and videos.
-- **`ACCESS_LOCAL_NETWORK` (Android 17+):** Requested only when needed to connect to a self-hosted Immich server on your local home network, discover local Immich instances via mDNS (**Find on LAN**), or run the temporary local Wi-Fi QR phone sign-in page (**Sign in from phone**). Phone pairing runs strictly over your local LAN with a one-time token/code and a 5-minute timeout—credentials never pass through any external relay.
+- **`ACCESS_LOCAL_NETWORK` (Android 17+):** Requested only when needed to connect to a self-hosted Immich server on your local home network or run the temporary local Wi-Fi QR phone sign-in page (**Sign in from phone**). Phone pairing runs strictly over your local LAN with a one-time token/code and a 5-minute timeout—credentials never pass through any external relay.
 - **Optional TV Voice Search (`RECOGNIZE_SPEECH`):** If you choose to press the microphone button on the Search screen, Android TV's system speech recognizer handles voice input and returns only the resulting text query to Slidekick to search your Immich server. Slidekick never requests microphone permission directly and never records or stores audio.
 
 ---

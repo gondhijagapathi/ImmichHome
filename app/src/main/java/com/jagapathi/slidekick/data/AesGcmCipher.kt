@@ -2,9 +2,9 @@ package com.jagapathi.slidekick.data
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import java.security.InvalidKeyException
+import java.security.GeneralSecurityException
 import java.security.KeyStore
-import java.security.UnrecoverableKeyException
+import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -13,8 +13,9 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * AES-256-GCM encryption. Each message is the 12-byte IV followed by the ciphertext and tag.
  * The key is fetched lazily so the Keystore is only touched when data is actually read or written.
- * When [resetKey] is supplied, an invalidated key is cleared and regenerated once on encrypt so
- * DataStore's corruption handler can write fresh empty settings instead of failing repeatedly.
+ * When [resetKey] is supplied, an invalidated or broken Keystore key is cleared and regenerated
+ * once on encrypt so DataStore's corruption handler can write fresh empty settings instead of
+ * failing repeatedly.
  */
 class AesGcmCipher(
     private val keyProvider: () -> SecretKey,
@@ -30,7 +31,7 @@ class AesGcmCipher(
     fun encrypt(plaintext: ByteArray): ByteArray = try {
         encryptWith(getOrCreateKey(), plaintext)
     } catch (e: Exception) {
-        if (e !is InvalidKeyException && e !is UnrecoverableKeyException) throw e
+        if (e !is GeneralSecurityException && e !is ProviderException) throw e
         val reset = resetKey ?: throw e
         synchronized(keyLock) {
             cachedKey = null

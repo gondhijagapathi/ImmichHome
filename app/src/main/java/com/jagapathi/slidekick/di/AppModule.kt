@@ -1,5 +1,6 @@
 package com.jagapathi.slidekick.di
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
@@ -38,9 +39,7 @@ import com.jagapathi.slidekick.data.ProfileSessionManager
 import com.jagapathi.slidekick.network.AuthInterceptor
 import com.jagapathi.slidekick.network.ImmichApiService
 import com.jagapathi.slidekick.network.LocalPairingServerFactory
-import com.jagapathi.slidekick.network.NsdServerDiscovery
 import com.jagapathi.slidekick.network.PairingServerFactory
-import com.jagapathi.slidekick.network.ServerDiscovery
 import com.jagapathi.slidekick.ui.video.VideoPlayerFactory
 import com.jagapathi.slidekick.util.MonotonicClock
 import dagger.Module
@@ -58,6 +57,9 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Provider
 import javax.inject.Singleton
+
+internal fun Context.isLowRamDevice(): Boolean =
+    (getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -156,13 +158,6 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideServerDiscovery(
-        @ApplicationContext context: Context,
-        okHttpClient: OkHttpClient
-    ): ServerDiscovery = NsdServerDiscovery(context, okHttpClient)
-
-    @Provides
-    @Singleton
     fun providePairingServerFactory(clock: MonotonicClock): PairingServerFactory =
         LocalPairingServerFactory(clock = clock)
 
@@ -185,8 +180,20 @@ object AppModule {
         @ApplicationContext context: Context,
         @MediaHttpClient mediaHttpClient: OkHttpClient
     ): ImageLoader {
+        val lowRam = context.isLowRamDevice()
         // Leave a core free for the UI and render threads when decoding batches of thumbnails.
-        val decodeParallelism = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 4)
+        val decodeParallelism = if (lowRam) {
+            LOW_RAM_DECODE_PARALLELISM
+        } else {
+            (Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 4)
+        }
+        val memoryCachePercent = if (lowRam) LOW_RAM_MEMORY_CACHE_PERCENT else MEMORY_CACHE_PERCENT
+        val backgroundCachePercent = if (lowRam) {
+            LOW_RAM_BACKGROUND_MEMORY_CACHE_PERCENT
+        } else {
+            BACKGROUND_MEMORY_CACHE_PERCENT
+        }
+        val maxDiskCacheBytes = if (lowRam) LOW_RAM_MAX_DISK_CACHE_BYTES else MAX_DISK_CACHE_BYTES
         return ImageLoader.Builder(context)
             // Every fetcher/decoder we use is registered explicitly, so skip ServiceLoader scanning.
             .serviceLoaderEnabled(false)
@@ -202,16 +209,16 @@ object AppModule {
             .allowRgb565(true)
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(context, MEMORY_CACHE_PERCENT)
+                    .maxSizePercent(context, memoryCachePercent)
                     .build()
             }
-            .memoryCacheMaxSizePercentWhileInBackground(BACKGROUND_MEMORY_CACHE_PERCENT)
+            .memoryCacheMaxSizePercentWhileInBackground(backgroundCachePercent)
             .diskCache {
                 DiskCache.Builder()
                     .directory(File(context.cacheDir, IMAGE_CACHE_DIR_NAME))
                     .maxSizePercent(DISK_CACHE_PERCENT)
                     .minimumMaxSizeBytes(MIN_DISK_CACHE_BYTES)
-                    .maximumMaxSizeBytes(MAX_DISK_CACHE_BYTES)
+                    .maximumMaxSizeBytes(maxDiskCacheBytes)
                     .build()
             }
             .crossfade(DEFAULT_CROSSFADE_MILLIS)
@@ -225,22 +232,25 @@ object AppModule {
         @ApplicationContext context: Context,
         @MediaHttpClient mediaHttpClient: OkHttpClient
     ): VideoPlayerFactory {
+        val lowRam = context.isLowRamDevice()
         val videoHttpClient = mediaHttpClient.newBuilder()
             .dispatcher(Dispatcher())
             .build()
         val dataSourceFactory = OkHttpDataSource.Factory(videoHttpClient)
         return VideoPlayerFactory {
-            val loadControl = DefaultLoadControl.Builder()
+            val loadControlBuilder = DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
-                    VIDEO_MIN_BUFFER_MS,
-                    VIDEO_MAX_BUFFER_MS,
+                    if (lowRam) LOW_RAM_VIDEO_MIN_BUFFER_MS else VIDEO_MIN_BUFFER_MS,
+                    if (lowRam) LOW_RAM_VIDEO_MAX_BUFFER_MS else VIDEO_MAX_BUFFER_MS,
                     VIDEO_BUFFER_FOR_PLAYBACK_MS,
                     VIDEO_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
                 )
-                .build()
+            if (lowRam) {
+                loadControlBuilder.setTargetBufferBytes(LOW_RAM_VIDEO_TARGET_BUFFER_BYTES)
+            }
             ExoPlayer.Builder(context)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
-                .setLoadControl(loadControl)
+                .setLoadControl(loadControlBuilder.build())
                 // Pauses when another app starts playing sound.
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -274,13 +284,20 @@ object AppModule {
     private const val API_WRITE_TIMEOUT_SECONDS = 30L
     private const val MEDIA_READ_TIMEOUT_SECONDS = 60L
     private const val MEMORY_CACHE_PERCENT = 0.30
+    private const val LOW_RAM_MEMORY_CACHE_PERCENT = 0.15
     private const val BACKGROUND_MEMORY_CACHE_PERCENT = 0.25
+    private const val LOW_RAM_BACKGROUND_MEMORY_CACHE_PERCENT = 0.05
+    private const val LOW_RAM_DECODE_PARALLELISM = 2
     private const val DISK_CACHE_PERCENT = 0.03
     private const val MIN_DISK_CACHE_BYTES = 32L * 1024 * 1024
     private const val MAX_DISK_CACHE_BYTES = 256L * 1024 * 1024
+    private const val LOW_RAM_MAX_DISK_CACHE_BYTES = 128L * 1024 * 1024
     private const val DEFAULT_CROSSFADE_MILLIS = 120
     private const val VIDEO_MIN_BUFFER_MS = 15_000
     private const val VIDEO_MAX_BUFFER_MS = 30_000
+    private const val LOW_RAM_VIDEO_MIN_BUFFER_MS = 5_000
+    private const val LOW_RAM_VIDEO_MAX_BUFFER_MS = 15_000
+    private const val LOW_RAM_VIDEO_TARGET_BUFFER_BYTES = 16 * 1024 * 1024
     private const val VIDEO_BUFFER_FOR_PLAYBACK_MS = 1_000
     private const val VIDEO_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_000
     private const val VIDEO_SEEK_INCREMENT_MS = 10_000L

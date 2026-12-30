@@ -445,4 +445,59 @@ class PreferenceRepositoryTest {
         assertFalse(upgraded.screensaverPreferences.value.enabled)
         assertFalse(upgraded.screensaverPreferences.value.allowWhenPinLocked)
     }
+
+    @Test
+    fun `cipher resets key on ProviderException and KeyStoreException during encrypt`() {
+        var resets = 0
+        var broken = true
+        val cipher = AesGcmCipher(
+            keyProvider = {
+                if (broken) throw java.security.ProviderException("Keystore HAL failure")
+                newKey()
+            },
+            resetKey = {
+                resets++
+                broken = false
+            }
+        )
+
+        val encrypted = cipher.encrypt("recovered".encodeToByteArray())
+        assertEquals(1, resets)
+        assertEquals("recovered", cipher.decrypt(encrypted).decodeToString())
+
+        var ksResets = 0
+        var ksBroken = true
+        val ksCipher = AesGcmCipher(
+            keyProvider = {
+                if (ksBroken) throw java.security.KeyStoreException("Keystore corrupted")
+                newKey()
+            },
+            resetKey = {
+                ksResets++
+                ksBroken = false
+            }
+        )
+        val ksEncrypted = ksCipher.encrypt("ok".encodeToByteArray())
+        assertEquals(1, ksResets)
+        assertEquals("ok", ksCipher.decrypt(ksEncrypted).decodeToString())
+    }
+
+    @Test
+    fun `startup unblocks isLoaded with default settings if DataStore throws ProviderException`() = runBlocking {
+        val failingDataStore = object : DataStore<AppSettings> {
+            override val data = kotlinx.coroutines.flow.flow<AppSettings> {
+                throw java.security.ProviderException("Keystore unavailable")
+            }
+            override suspend fun updateData(transform: suspend (t: AppSettings) -> AppSettings): AppSettings =
+                throw java.security.ProviderException("Keystore unavailable")
+        }
+        val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val repo = PreferenceRepository(failingDataStore, repoScope)
+            assertTrue(repo.isLoaded.await { it })
+            assertEquals(AppSettings(), repo.settings.value)
+        } finally {
+            repoScope.coroutineContext.job.cancelAndJoin()
+        }
+    }
 }
