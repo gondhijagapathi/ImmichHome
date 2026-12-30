@@ -49,8 +49,8 @@ internal fun List<ImmichAssetDto>.toPlaces(thumbnailUrl: (assetId: String) -> St
     }
     return result.sortedWith(
         compareBy(String.CASE_INSENSITIVE_ORDER) { it: PlaceUi -> it.city }
-            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.state.orEmpty() }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.country.orEmpty() }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.state.orEmpty() }
     )
 }
 
