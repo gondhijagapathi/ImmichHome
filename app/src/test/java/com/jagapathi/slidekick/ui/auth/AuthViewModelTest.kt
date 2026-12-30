@@ -294,38 +294,6 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun `discovers LAN servers and fills serverUrl on selection`() = runBlocking {
-        immich = FakeImmich(handler = { error("Unexpected") })
-        immich.repository.clearCredentials()
-        val fakeDiscovery = object : com.jagapathi.slidekick.network.ServerDiscovery {
-            override fun discover() = kotlinx.coroutines.flow.flowOf(
-                com.jagapathi.slidekick.network.DiscoveredServer("Home NAS", "http://192.168.1.50:2283", "v2.3.0")
-            )
-        }
-        val vm = AuthViewModel(
-            route = Auth(),
-            sessionManager = immich.sessionManager(tempFolder.newFolder()),
-            serverDiscovery = fakeDiscovery,
-            pairingServerFactory = object : com.jagapathi.slidekick.network.PairingServerFactory {
-                override fun start(
-                    prefillServerUrl: String,
-                    defaultAuthMethod: com.jagapathi.slidekick.model.AuthMethod,
-                    onSubmitted: (com.jagapathi.slidekick.network.PairingSubmission) -> Unit,
-                    onLockedOut: () -> Unit
-                ) = throw com.jagapathi.slidekick.network.NoLocalNetworkException()
-            }
-        )
-
-        vm.startDiscovery()
-        val found = vm.discoveredServers.await { it.isNotEmpty() }
-        assertEquals("http://192.168.1.50:2283", found.single().url)
-
-        vm.selectDiscoveredServer(found.single())
-        assertEquals("http://192.168.1.50:2283", vm.serverUrl.value)
-        assertFalse(vm.isDiscovering.value)
-    }
-
-    @Test
     fun `phone pairing submission populates credentials, closes pairing session, and signs in`() = runBlocking {
         immich = FakeImmich(handler = { request ->
             assertEquals("cf-id", request.headers["CF-Access-Client-Id"])
@@ -359,9 +327,6 @@ class AuthViewModelTest {
         val vm = AuthViewModel(
             route = Auth(),
             sessionManager = immich.sessionManager(tempFolder.newFolder()),
-            serverDiscovery = object : com.jagapathi.slidekick.network.ServerDiscovery {
-                override fun discover() = kotlinx.coroutines.flow.emptyFlow<com.jagapathi.slidekick.network.DiscoveredServer>()
-            },
             pairingServerFactory = fakePairingFactory
         )
 
@@ -608,13 +573,7 @@ class AuthViewModelTest {
         vm.onServerUrlChange("https://photos.example.com")
         assertEquals(1, vm.customHeaders.value.size)
 
-        // Selecting a discovered LAN server on another origin clears preloaded headers.
-        vm.selectDiscoveredServer(com.jagapathi.slidekick.network.DiscoveredServer("NAS", "http://192.168.1.50:2283"))
-        assertTrue(vm.customHeaders.value.isEmpty())
-
-        // Reset URL back to original origin, then pair to a DIFFERENT origin with empty customHeaders -> must NOT leak.
-        vm.onServerUrlChange("https://photos.example.com")
-        assertEquals(1, vm.customHeaders.value.size)
+        // Pair to a DIFFERENT origin with empty customHeaders -> must NOT leak.
         vm.startPhonePairing()
         vm.pairingState.await { it is PairingUiState.Active }
         submitCallback!!.invoke(
@@ -631,21 +590,7 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun `restarting discovery does not let cancelled scan clobber active state and retry pairing uses Starting state`() = runBlocking {
-        val firstScanGate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val secondScanGate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        var scanCalls = 0
-        val discovery = object : com.jagapathi.slidekick.network.ServerDiscovery {
-            override fun discover() = kotlinx.coroutines.flow.flow {
-                val id = ++scanCalls
-                if (id == 1) {
-                    firstScanGate.await()
-                } else {
-                    secondScanGate.await()
-                    emit(com.jagapathi.slidekick.network.DiscoveredServer("LAN", "http://192.168.1.20:2283"))
-                }
-            }
-        }
+    fun `retry pairing transitions directly to Starting state without dropping dialog`() = runBlocking {
         val pairingGate = kotlinx.coroutines.CompletableDeferred<Unit>()
         var pairingStarts = 0
         val pairingFactory = object : com.jagapathi.slidekick.network.PairingServerFactory {
@@ -673,20 +618,8 @@ class AuthViewModelTest {
         val vm = AuthViewModel(
             route = Auth(),
             sessionManager = immich.sessionManager(tempFolder.newFolder()),
-            serverDiscovery = discovery,
             pairingServerFactory = pairingFactory
         )
-
-        vm.startDiscovery()
-        assertTrue(vm.isDiscovering.value)
-        // Restart immediately: cancelled run 1 must not set isDiscovering=false or discoveryCompleted=true.
-        vm.startDiscovery()
-        assertTrue(vm.isDiscovering.value)
-        assertFalse(vm.discoveryCompleted.value)
-        secondScanGate.complete(Unit)
-        assertEquals(1, vm.discoveredServers.await { it.isNotEmpty() }.size)
-        assertTrue(vm.discoveryCompleted.await { it })
-        assertFalse(vm.isDiscovering.value)
 
         // Pairing error followed by retry transitions directly to Starting (never Idle), keeping dialog open.
         vm.startPhonePairing()
@@ -696,5 +629,34 @@ class AuthViewModelTest {
         pairingGate.complete(Unit)
         assertTrue(vm.pairingState.await { it is PairingUiState.Active } is PairingUiState.Active)
         vm.stopPhonePairing()
+    }
+
+    @Test
+    fun `login socket failure signals local-network retry once and denial sets actionable errors`() = runBlocking {
+        immich = FakeImmich(handler = { throw java.net.ConnectException("Permission denied") })
+        immich.repository.clearCredentials()
+        val vm = AuthViewModel(Auth(), immich.sessionManager(tempFolder.newFolder()))
+
+        vm.onServerUrlChange("https://photos.example.com")
+        vm.onEmailChange("user@example.com")
+        vm.onPasswordChange("secret")
+
+        vm.login()
+        assertEquals(1, vm.localNetworkRetryTick.await { it == 1 })
+        assertEquals(UiText(R.string.error_connect), vm.errorMessage.value)
+
+        // A retry after permission grant must not re-emit localNetworkRetryTick.
+        vm.login(hasRetriedLocalNetwork = true)
+        vm.isLoading.await { !it }
+        assertEquals(1, vm.localNetworkRetryTick.value)
+
+        vm.onLocalNetworkPermissionDenied(forPairing = false)
+        assertEquals(UiText(R.string.auth_local_network_denied_login), vm.errorMessage.value)
+
+        vm.onLocalNetworkPermissionDenied(forPairing = true)
+        assertEquals(UiText(R.string.auth_local_network_denied_pairing), vm.errorMessage.value)
+
+        vm.clearError()
+        assertEquals(null, vm.errorMessage.value)
     }
 }

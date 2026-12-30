@@ -448,7 +448,7 @@ internal fun AssetInfoDrawer(
             .fillMaxHeight()
             .background(DrawerBackground)
             .border(width = 1.dp, color = Color.White.copy(alpha = 0.12f))
-            .padding(horizontal = 24.dp, vertical = 28.dp)
+            .padding(start = 24.dp, end = 48.dp, top = 28.dp, bottom = 28.dp)
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown &&
                     (event.key == Key.DirectionLeft || event.key == Key.Info || event.key == Key.Menu)
@@ -724,5 +724,5 @@ internal fun ViewerActionPill(
     }
 }
 
-private val DrawerWidth = 390.dp
+private val DrawerWidth = 414.dp
 private val DrawerBackground = Color(0xEC111318)

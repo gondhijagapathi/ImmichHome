@@ -105,9 +105,10 @@ enum class SettingsCategory(
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onForgotPin: (UserProfile) -> Unit,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    initialCategory: SettingsCategory = SettingsCategory.Appearance
 ) {
-    var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Appearance) }
+    var selectedCategory by rememberSaveable(initialCategory) { mutableStateOf(initialCategory) }
     val currentTheme by viewModel.currentTheme.collectAsStateWithLifecycle()
     val viewerPrefs by viewModel.viewerPreferences.collectAsStateWithLifecycle()
     val slideshowPrefs by viewModel.slideshowPreferences.collectAsStateWithLifecycle()
@@ -126,26 +127,33 @@ fun SettingsScreen(
 
     var showCustomHeadersDialog by remember { mutableStateOf(false) }
     var showSourceCodeDialog by remember { mutableStateOf(false) }
+    var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
+    var systemDreamSettingsError by remember { mutableStateOf(false) }
 
     val categoryFocusRequesters = remember { SettingsCategory.entries.associateWith { FocusRequester() } }
     val primaryPinActionFocus = remember { FocusRequester() }
     val customHeadersButtonFocus = remember { FocusRequester() }
     val previewButtonFocus = remember { FocusRequester() }
     val sourceCodeButtonFocus = remember { FocusRequester() }
+    val privacyPolicyButtonFocus = remember { FocusRequester() }
     var previousHasPin by remember { mutableStateOf(activeProfile?.hasPin) }
     var pendingPinRefocus by remember { mutableStateOf(false) }
     var hadScreensaverPreview by remember { mutableStateOf(false) }
     var hadCustomHeadersDialog by remember { mutableStateOf(false) }
     var hadSourceCodeDialog by remember { mutableStateOf(false) }
+    var hadPrivacyPolicyDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { categoryFocusRequesters.getValue(selectedCategory).tryRequestFocus() }
     LaunchedEffect(selectedCategory) {
         if (selectedCategory == SettingsCategory.About) {
             viewModel.refreshCacheSize()
         }
+        if (selectedCategory != SettingsCategory.Screensaver) {
+            systemDreamSettingsError = false
+        }
     }
     BackHandler(
-        enabled = screensaverPreview == null && !showCustomHeadersDialog && !showSourceCodeDialog,
+        enabled = screensaverPreview == null && !showCustomHeadersDialog && !showSourceCodeDialog && !showPrivacyPolicyDialog,
         onBack = onBackClick
     )
 
@@ -187,6 +195,20 @@ fun SettingsScreen(
                 if (!sourceCodeButtonFocus.tryRequestFocus()) {
                     withFrameNanos { }
                     sourceCodeButtonFocus.tryRequestFocus()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(showPrivacyPolicyDialog, selectedCategory) {
+        if (showPrivacyPolicyDialog) {
+            hadPrivacyPolicyDialog = true
+        } else if (hadPrivacyPolicyDialog) {
+            hadPrivacyPolicyDialog = false
+            if (selectedCategory == SettingsCategory.About) {
+                if (!privacyPolicyButtonFocus.tryRequestFocus()) {
+                    withFrameNanos { }
+                    privacyPolicyButtonFocus.tryRequestFocus()
                 }
             }
         }
@@ -283,6 +305,7 @@ fun SettingsScreen(
                         boundProfile = boundProfile,
                         preferences = screensaverPrefs,
                         canOpenDreamSettings = canOpenDreamSettings,
+                        systemSettingsUnavailable = systemDreamSettingsError,
                         previewButtonFocus = previewButtonFocus,
                         onToggleEnabled = viewModel::toggleScreensaverForActiveProfile,
                         onToggleAllowWhenPinLocked = viewModel::toggleAllowScreensaverWhenPinLocked,
@@ -294,9 +317,12 @@ fun SettingsScreen(
                         onPreview = viewModel::startScreensaverPreview,
                         onOpenSystemSettings = {
                             try {
+                                systemDreamSettingsError = false
                                 context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
                             } catch (_: ActivityNotFoundException) {
+                                systemDreamSettingsError = true
                             } catch (_: SecurityException) {
+                                systemDreamSettingsError = true
                             }
                         }
                     )
@@ -332,9 +358,11 @@ fun SettingsScreen(
                         appVersionCode = viewModel.appVersionCode,
                         sourceCodeUrl = viewModel.sourceCodeUrl,
                         sourceCodeButtonFocus = sourceCodeButtonFocus,
+                        privacyPolicyButtonFocus = privacyPolicyButtonFocus,
                         onTestConnection = viewModel::runConnectionDiagnostics,
                         onClearCache = viewModel::clearPhotoCache,
-                        onShowSourceCodeQr = { showSourceCodeDialog = true }
+                        onShowSourceCodeQr = { showSourceCodeDialog = true },
+                        onShowPrivacyPolicyQr = { showPrivacyPolicyDialog = true }
                     )
                 }
             }
@@ -420,9 +448,22 @@ fun SettingsScreen(
     }
 
     if (showSourceCodeDialog) {
-        SourceCodeQrDialog(
-            repoUrl = viewModel.sourceCodeUrl,
+        QrLinkDialog(
+            title = stringResource(R.string.settings_source_code_qr_title),
+            subtitle = stringResource(R.string.settings_source_code_qr_subtitle),
+            url = viewModel.sourceCodeUrl,
+            qrContentDescription = stringResource(R.string.settings_source_code_qr_content_description),
             onDismiss = { showSourceCodeDialog = false }
+        )
+    }
+
+    if (showPrivacyPolicyDialog) {
+        QrLinkDialog(
+            title = stringResource(R.string.settings_privacy_policy_qr_title),
+            subtitle = stringResource(R.string.settings_privacy_policy_qr_subtitle),
+            url = viewModel.privacyPolicyUrl,
+            qrContentDescription = stringResource(R.string.settings_privacy_policy_qr_content_description),
+            onDismiss = { showPrivacyPolicyDialog = false }
         )
     }
 }
@@ -615,6 +656,7 @@ private fun ScreensaverSettingsPane(
     boundProfile: UserProfile?,
     preferences: ScreensaverPreferences,
     canOpenDreamSettings: Boolean,
+    systemSettingsUnavailable: Boolean,
     previewButtonFocus: FocusRequester,
     onToggleEnabled: () -> Unit,
     onToggleAllowWhenPinLocked: () -> Unit,
@@ -744,6 +786,16 @@ private fun ScreensaverSettingsPane(
                     label = stringResource(R.string.screensaver_open_system_settings),
                     iconRes = R.drawable.ic_tv,
                     onClick = onOpenSystemSettings
+                )
+            }
+        }
+        if (systemSettingsUnavailable) {
+            item(key = "screensaver_system_settings_error") {
+                Text(
+                    text = stringResource(R.string.screensaver_system_settings_unavailable),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
         }
@@ -958,9 +1010,11 @@ private fun AboutAndDiagnosticsSettings(
     appVersionCode: Int,
     sourceCodeUrl: String,
     sourceCodeButtonFocus: FocusRequester,
+    privacyPolicyButtonFocus: FocusRequester,
     onTestConnection: () -> Unit,
     onClearCache: () -> Unit,
-    onShowSourceCodeQr: () -> Unit
+    onShowSourceCodeQr: () -> Unit,
+    onShowPrivacyPolicyQr: () -> Unit
 ) {
     val listState = rememberLazyListState()
     val hasDiagResult = activeProfile != null && diagnosticsState is DiagnosticsUiState.Completed
@@ -1156,6 +1210,12 @@ private fun AboutAndDiagnosticsSettings(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
+                text = stringResource(R.string.settings_app_disclaimer),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+            Text(
                 text = sourceCodeUrl.removePrefix("https://"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1169,6 +1229,15 @@ private fun AboutAndDiagnosticsSettings(
                 iconRes = R.drawable.ic_qr_code,
                 onClick = onShowSourceCodeQr,
                 modifier = Modifier.focusRequester(sourceCodeButtonFocus)
+            )
+        }
+
+        item(key = "privacy_policy") {
+            SettingsActionOption(
+                label = stringResource(R.string.settings_privacy_policy),
+                iconRes = R.drawable.ic_qr_code,
+                onClick = onShowPrivacyPolicyQr,
+                modifier = Modifier.focusRequester(privacyPolicyButtonFocus)
             )
         }
     }
@@ -1188,8 +1257,11 @@ private suspend fun LazyListState.ensureItemVisible(index: Int, anchorIndex: Int
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun SourceCodeQrDialog(
-    repoUrl: String,
+private fun QrLinkDialog(
+    title: String,
+    subtitle: String,
+    url: String,
+    qrContentDescription: String,
     onDismiss: () -> Unit
 ) {
     val closeFocus = remember { FocusRequester() }
@@ -1208,7 +1280,7 @@ private fun SourceCodeQrDialog(
         ) {
             Column(modifier = Modifier.padding(28.dp)) {
                 Text(
-                    text = stringResource(R.string.settings_source_code_qr_title),
+                    text = title,
                     style = MaterialTheme.typography.headlineSmall
                 )
                 Spacer(modifier = Modifier.height(14.dp))
@@ -1218,19 +1290,19 @@ private fun SourceCodeQrDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     QrCodeBox(
-                        content = repoUrl,
-                        contentDescription = stringResource(R.string.settings_source_code_qr_content_description),
+                        content = url,
+                        contentDescription = qrContentDescription,
                         modifier = Modifier.size(180.dp)
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.settings_source_code_qr_subtitle),
+                            text = subtitle,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = repoUrl,
+                            text = url,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )

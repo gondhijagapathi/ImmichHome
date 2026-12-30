@@ -8,6 +8,7 @@ import com.jagapathi.slidekick.model.ProfilePin
 import com.jagapathi.slidekick.model.UserProfile
 import com.jagapathi.slidekick.network.ImmichApiConfig
 import com.jagapathi.slidekick.network.sanitizeCustomHeaders
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +17,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.IOException
 
 class PreferenceRepository(
     private val dataStore: DataStore<AppSettings>,
@@ -58,7 +58,9 @@ class PreferenceRepository(
         scope.launch {
             val initial = try {
                 dataStore.data.first()
-            } catch (e: IOException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 Log.e(TAG, "Couldn't read settings", e)
                 AppSettings()
             }

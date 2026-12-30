@@ -768,7 +768,7 @@ internal fun AssetViewer(
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(32.dp)
+                    .padding(horizontal = 48.dp, vertical = 28.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

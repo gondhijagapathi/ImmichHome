@@ -21,6 +21,20 @@ import javax.net.ssl.SSLException
 fun Throwable.isSessionExpired(): Boolean =
     this is ClientRequestException && response.status == HttpStatusCode.Unauthorized
 
+/**
+ * True when the failure is a connection or socket error that on Android 17+ may be caused by
+ * missing `ACCESS_LOCAL_NETWORK` permission (such as a public hostname resolving via split-horizon
+ * DNS to a private LAN IP).
+ */
+fun Throwable.isPotentialLocalNetworkBlock(): Boolean =
+    generateSequence(this) { it.cause }.any { cause ->
+        cause is ConnectException ||
+            cause is NoRouteToHostException ||
+            cause is SocketException ||
+            cause is SocketTimeoutException ||
+            cause is HttpRequestTimeoutException
+    }
+
 /** Turns a failed Immich request into a message that makes sense on the TV screen. */
 fun Throwable.toUserMessage(): UiText = when (this) {
     is ClientRequestException -> when (response.status.value) {

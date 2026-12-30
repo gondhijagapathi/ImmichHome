@@ -33,19 +33,35 @@ internal fun List<ImmichAssetDto>.toPlaces(thumbnailUrl: (assetId: String) -> St
     for (asset in this) {
         if (!asset.isTimelineVisible) continue
         val city = asset.exifInfo?.city?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-        val key = city.lowercase()
+        val state = asset.exifInfo.state?.trim()?.takeIf { it.isNotEmpty() }
+        val country = asset.exifInfo.country?.trim()?.takeIf { it.isNotEmpty() }
+        val key = placeKey(city, state, country)
         if (!seen.add(key)) continue
         result += PlaceUi(
             id = key,
             city = city,
-            state = asset.exifInfo.state?.trim()?.takeIf { it.isNotEmpty() },
-            country = asset.exifInfo.country?.trim()?.takeIf { it.isNotEmpty() },
+            state = state,
+            country = country,
             coverAssetId = asset.id,
             coverThumbhash = asset.thumbhash?.takeIf { it.isNotBlank() },
             coverUrl = thumbnailUrl(asset.id)
         )
     }
-    return result.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.city })
+    return result.sortedWith(
+        compareBy(String.CASE_INSENSITIVE_ORDER) { it: PlaceUi -> it.city }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.country.orEmpty() }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.state.orEmpty() }
+    )
+}
+
+internal fun placeKey(city: String, state: String?, country: String?): String {
+    val trimmedCity = city.trim()
+    val effectiveState = state?.trim()
+        ?.takeIf { it.isNotEmpty() && !it.equals(trimmedCity, ignoreCase = true) }
+        ?.lowercase()
+        .orEmpty()
+    val effectiveCountry = country?.trim()?.takeIf { it.isNotEmpty() }?.lowercase().orEmpty()
+    return "${trimmedCity.lowercase()}|$effectiveState|$effectiveCountry"
 }
 
 /** Grid row mapping for vertical [com.jagapathi.slidekick.ui.components.ColumnFocus] across Places cards. */

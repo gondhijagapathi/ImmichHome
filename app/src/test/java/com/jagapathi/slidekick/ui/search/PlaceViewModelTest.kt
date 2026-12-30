@@ -46,15 +46,58 @@ class PlaceViewModelTest {
 
     private fun viewModel(
         city: String = "Tokyo",
+        state: String? = null,
+        country: String? = null,
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData
     ): PlaceViewModel {
         immich = FakeImmich(handler)
         return PlaceViewModel(
             city = city,
+            stateName = state,
+            country = country,
             apiService = immich.apiService,
             repository = immich.repository,
             videoPlayerFactory = VideoPlayerFactory { throw UnsupportedOperationException("Not used") }
         )
+    }
+
+    @Test
+    fun `forwards city, state, and country to searchMetadata on first page and loadMore`() = runBlocking {
+        val bodies = mutableListOf<String>()
+        val viewModel = viewModel(city = "Paris", state = "Texas", country = "United States") { request ->
+            val body = (request.body as TextContent).text
+            bodies += body
+            if ("\"page\":2" in body) {
+                respondJson(
+                    """{
+                      "assets": {
+                        "count": 1, "total": 2,
+                        "items": [{"id": "tx-2", "type": "IMAGE", "localDateTime": "2024-05-02T10:00:00.000Z"}]
+                      }
+                    }"""
+                )
+            } else {
+                respondJson(
+                    """{
+                      "assets": {
+                        "count": 1, "total": 2, "nextPage": "2",
+                        "items": [{"id": "tx-1", "type": "IMAGE", "localDateTime": "2024-05-01T10:00:00.000Z"}]
+                      }
+                    }"""
+                )
+            }
+        }
+
+        viewModel.state.await { it is PlaceUiState.Ready }
+        viewModel.loadMore()
+        viewModel.activeLoadMoreJob?.join()
+
+        assertEquals(2, bodies.size)
+        bodies.forEach { body ->
+            assertTrue(body.contains("\"city\":\"Paris\""))
+            assertTrue(body.contains("\"state\":\"Texas\""))
+            assertTrue(body.contains("\"country\":\"United States\""))
+        }
     }
 
     @Test

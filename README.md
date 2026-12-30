@@ -34,7 +34,7 @@ hardware.
     <td><img src="docs/screenshots/settings.jpg" alt="Settings screen showing Viewer and Slideshow options"><br><sub>Settings for Appearance, Viewer &amp; Slideshow, Screensaver, and Profile</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/login.jpg" alt="The sign-in screen with LAN discovery, phone pairing, password, API key, and custom headers"><br><sub>Sign in with Email &amp; Password, API key, LAN discovery, or custom headers</sub></td>
+    <td><img src="docs/screenshots/login.jpg" alt="The sign-in screen with phone pairing, password, API key, and custom headers"><br><sub>Sign in with Email &amp; Password, API key, phone pairing, or custom headers</sub></td>
     <td><img src="docs/screenshots/pairing.jpg" alt="Local Wi-Fi QR phone sign-in dialog"><br><sub>Scan a local QR code to sign in from your phone</sub></td>
   </tr>
 </table>
@@ -67,14 +67,14 @@ CC0 photos from <a href="https://stocksnap.io">StockSnap</a>.</sub>
 - **Instant placeholders** – tiles show Immich's ThumbHash blur until the real thumbnail arrives.
 - **Flexible sign-in & onboarding** – sign in with **Email & Password** or an **Immich API key**
   (great for OIDC/SSO servers or scoped read-only access), configure **custom HTTP headers** for
-  reverse proxies (e.g. Cloudflare Access), auto-discover LAN servers via **mDNS**, or scan a
-  local **QR code** to enter credentials from your phone browser.
+  reverse proxies (e.g. Cloudflare Access), or scan a local **QR code** to enter credentials from
+  your phone browser.
 - **Multiple profiles** – sign in with more than one Immich account (on the same server or
   different servers), pick a profile on launch, and optionally protect any profile with a local
   4-digit PIN.
 - **Diagnostics, cache & themes** – test server reachability/latency/version, inspect and clear
-  local photo caches, scan a QR code for the GitHub repository, and choose Light, Dark, or System
-  themes.
+  local photo caches, scan QR codes for the GitHub repository and privacy policy, and choose Light,
+  Dark, or System themes.
 
 ## Requirements
 
@@ -99,7 +99,7 @@ and install it onto the TV in any of these ways:
 
   ```sh
   adb connect <tv-ip-address>
-  adb install Slidekick-3.2.0.apk
+  adb install Slidekick-3.3.0.apk
   ```
 
 To update a sideloaded build, install a newer release the same way (or use Obtainium). You stay
@@ -133,7 +133,6 @@ Open Slidekick and choose any of these ways to connect:
   pairing page on the TV. Scan the QR code (or open the shown LAN URL + 6-digit code) on your phone
   to type your server URL, email/password or API key, and any custom HTTP headers comfortably from
   your phone keyboard.
-- **Find on LAN:** select **Find on LAN** to discover local Immich instances advertised over mDNS.
 - **Email & Password or API Key:** enter your **Server URL** (including `https://` or `http://`,
   e.g. `https://photos.example.com` or `http://192.168.1.10:2283`) and either your email & password
   or an **Immich API key** created under **Account Settings → API Keys** in the Immich web app.
@@ -321,12 +320,12 @@ gh release create v3.0 Slidekick-3.0.apk --generate-notes
 ```
 app/src/main/java/com/jagapathi/slidekick/
 ├── data/         Encrypted settings storage (DataStore + Keystore), session & cache managers
-├── di/           Hilt modules: HTTP clients, image loader, video player, discovery, pairing
+├── di/           Hilt modules: HTTP clients, image loader, video player, pairing
 ├── model/        Immich API DTOs, credentials, auth methods, and profiles
-├── network/      Immich API client, AuthInterceptor, custom headers, mDNS, QR pairing, diagnostics
+├── network/      Immich API client, AuthInterceptor, custom headers, QR pairing, diagnostics
 ├── screensaver/  PIN-safe Android TV DreamService screensaver & isolated feed loader
 ├── ui/
-│   ├── auth/       Sign-in screen (password, API key, custom headers, LAN discovery, QR pairing)
+│   ├── auth/       Sign-in screen (password, API key, custom headers, QR pairing)
 │   ├── main/       Tabs (Home, Favorites, Albums, People, Search) and top navigation bar
 │   ├── profiles/   Profile picker and management screen
 │   ├── timeline/   Photo grid, Memories row, scrubber, 4K/Live/Stack/EXIF viewer, slideshow, video

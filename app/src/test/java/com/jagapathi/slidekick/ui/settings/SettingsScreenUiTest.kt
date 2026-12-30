@@ -133,5 +133,15 @@ class SettingsScreenUiTest {
         composeRule.waitUntil(timeoutMillis = 3_000L) {
             composeRule.onAllNodes(hasText("Close")).fetchSemanticsNodes().isEmpty()
         }
+
+        aboutList.performScrollToNode(hasText("Privacy policy"))
+        composeRule.onNodeWithText("Privacy policy").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithContentDescription("QR code for the Slidekick privacy policy")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(SettingsViewModel.PRIVACY_POLICY_URL).assertIsDisplayed()
+        composeRule.onNodeWithText("Close").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(timeoutMillis = 3_000L) {
+            composeRule.onAllNodes(hasText("Close")).fetchSemanticsNodes().isEmpty()
+        }
     }
 }

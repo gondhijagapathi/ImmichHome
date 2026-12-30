@@ -9,13 +9,12 @@ import com.jagapathi.slidekick.data.WrongResetAccountException
 import com.jagapathi.slidekick.model.AuthMethod
 import com.jagapathi.slidekick.model.CustomHeader
 import com.jagapathi.slidekick.network.CustomHeaderError
-import com.jagapathi.slidekick.network.DiscoveredServer
 import com.jagapathi.slidekick.network.NoLocalNetworkException
 import com.jagapathi.slidekick.network.PairingServerFactory
 import com.jagapathi.slidekick.network.PairingSession
 import com.jagapathi.slidekick.network.PairingSessionInfo
 import com.jagapathi.slidekick.network.PairingSubmission
-import com.jagapathi.slidekick.network.ServerDiscovery
+import com.jagapathi.slidekick.network.isPotentialLocalNetworkBlock
 import com.jagapathi.slidekick.network.isValidHeaderValue
 import com.jagapathi.slidekick.network.normalizeServerUrl
 import com.jagapathi.slidekick.network.sanitizeCustomHeaders
@@ -38,7 +37,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -54,7 +52,6 @@ sealed interface PairingUiState {
 class AuthViewModel @AssistedInject constructor(
     @Assisted route: Auth,
     private val sessionManager: ProfileSessionManager,
-    private val serverDiscovery: ServerDiscovery,
     private val pairingServerFactory: PairingServerFactory,
     private val clock: MonotonicClock
 ) : ViewModel() {
@@ -63,9 +60,6 @@ class AuthViewModel @AssistedInject constructor(
     internal constructor(
         route: Auth,
         sessionManager: ProfileSessionManager,
-        serverDiscovery: ServerDiscovery = object : ServerDiscovery {
-            override fun discover() = emptyFlow<DiscoveredServer>()
-        },
         pairingServerFactory: PairingServerFactory = object : PairingServerFactory {
             override fun start(
                 prefillServerUrl: String,
@@ -77,7 +71,6 @@ class AuthViewModel @AssistedInject constructor(
     ) : this(
         route = route,
         sessionManager = sessionManager,
-        serverDiscovery = serverDiscovery,
         pairingServerFactory = pairingServerFactory,
         clock = MonotonicClock { System.nanoTime() / 1_000_000L }
     )
@@ -138,20 +131,16 @@ class AuthViewModel @AssistedInject constructor(
     private val _loginSuccessProfileId = MutableStateFlow<String?>(null)
     val loginSuccessProfileId: StateFlow<String?> = _loginSuccessProfileId.asStateFlow()
 
-    private val _discoveredServers = MutableStateFlow<List<DiscoveredServer>>(emptyList())
-    val discoveredServers: StateFlow<List<DiscoveredServer>> = _discoveredServers.asStateFlow()
-
-    private val _isDiscovering = MutableStateFlow(false)
-    val isDiscovering: StateFlow<Boolean> = _isDiscovering.asStateFlow()
-
-    private val _discoveryCompleted = MutableStateFlow(false)
-    val discoveryCompleted: StateFlow<Boolean> = _discoveryCompleted.asStateFlow()
-
     private val _pairingState = MutableStateFlow<PairingUiState>(PairingUiState.Idle)
     val pairingState: StateFlow<PairingUiState> = _pairingState.asStateFlow()
 
-    private var discoveryJob: Job? = null
-    private var activeDiscoveryRunId: Long = 0L
+    /**
+     * Incremented when a login attempt fails with a connection/socket error that on Android 17+
+     * could be caused by missing `ACCESS_LOCAL_NETWORK` (e.g. split-horizon DNS resolving to LAN).
+     */
+    private val _localNetworkRetryTick = MutableStateFlow(0)
+    val localNetworkRetryTick: StateFlow<Int> = _localNetworkRetryTick.asStateFlow()
+
     private var pairingStartJob: Job? = null
     private var activePairingSession: PairingSession? = null
     private var activePairingSessionId: Long = 0L
@@ -161,6 +150,20 @@ class AuthViewModel @AssistedInject constructor(
 
     fun resetLoginSuccessEvent() {
         _loginSuccessProfileId.value = null
+    }
+
+    fun onLocalNetworkPermissionDenied(forPairing: Boolean) {
+        _errorMessage.value = UiText(
+            if (forPairing) {
+                R.string.auth_local_network_denied_pairing
+            } else {
+                R.string.auth_local_network_denied_login
+            }
+        )
+    }
+
+    fun clearError() {
+        _errorMessage.value = null
     }
 
     fun onAuthMethodChange(method: AuthMethod) {
@@ -206,48 +209,6 @@ class AuthViewModel @AssistedInject constructor(
             customHeadersEditedByUser = true
             _customHeaders.value = updated
         }
-        _errorMessage.value = null
-    }
-
-    fun startDiscovery() {
-        val runId = ++activeDiscoveryRunId
-        discoveryJob?.cancel()
-        _discoveredServers.value = emptyList()
-        _discoveryCompleted.value = false
-        _isDiscovering.value = true
-        discoveryJob = viewModelScope.launch {
-            try {
-                serverDiscovery.discover().collect { found ->
-                    if (activeDiscoveryRunId != runId) return@collect
-                    val existing = _discoveredServers.value
-                    if (existing.none { it.url.equals(found.url, ignoreCase = true) }) {
-                        _discoveredServers.value = existing + found
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "LAN discovery failed", e)
-            } finally {
-                if (activeDiscoveryRunId == runId) {
-                    _isDiscovering.value = false
-                    _discoveryCompleted.value = true
-                }
-            }
-        }
-    }
-
-    fun stopDiscovery() {
-        activeDiscoveryRunId++
-        discoveryJob?.cancel()
-        discoveryJob = null
-        _isDiscovering.value = false
-    }
-
-    fun selectDiscoveredServer(server: DiscoveredServer) {
-        stopDiscovery()
-        _serverUrl.value = server.url
-        syncPreloadedHeadersForUrl(server.url)
         _errorMessage.value = null
     }
 
@@ -372,7 +333,7 @@ class AuthViewModel @AssistedInject constructor(
         return "${parsed.scheme}://${parsed.host.lowercase()}:${parsed.port}"
     }
 
-    fun login() {
+    fun login(hasRetriedLocalNetwork: Boolean = false) {
         viewModelScope.launch {
             val serverUrl = normalizeServerUrl(_serverUrl.value)
                 ?: return@launch showError(UiText(R.string.auth_error_invalid_server_url))
@@ -415,11 +376,11 @@ class AuthViewModel @AssistedInject constructor(
             }
 
             if (!_isLoading.compareAndSet(expect = false, update = true)) return@launch
-            stopDiscovery()
             stopPhonePairing()
             _errorMessage.value = null
             var savedProfileId: String? = null
             var errorText: UiText? = null
+            var shouldPromptLocalNetwork = false
             try {
                 val saved = when (method) {
                     AuthMethod.SessionToken -> sessionManager.signIn(
@@ -446,6 +407,9 @@ class AuthViewModel @AssistedInject constructor(
             } catch (e: Exception) {
                 Log.w(TAG, "Login failed", e)
                 errorText = loginErrorMessage(e, method)
+                if (!hasRetriedLocalNetwork && e.isPotentialLocalNetworkBlock()) {
+                    shouldPromptLocalNetwork = true
+                }
             } finally {
                 _isLoading.value = false
             }
@@ -453,6 +417,9 @@ class AuthViewModel @AssistedInject constructor(
                 _loginSuccessProfileId.value = savedProfileId
             } else if (errorText != null) {
                 showError(errorText)
+                if (shouldPromptLocalNetwork) {
+                    _localNetworkRetryTick.value++
+                }
             }
         }
     }
@@ -483,7 +450,6 @@ class AuthViewModel @AssistedInject constructor(
     }
 
     override fun onCleared() {
-        stopDiscovery()
         stopPhonePairing()
     }
 

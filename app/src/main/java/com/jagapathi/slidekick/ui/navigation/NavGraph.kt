@@ -22,6 +22,7 @@ import com.jagapathi.slidekick.ui.people.PersonScreen
 import com.jagapathi.slidekick.ui.profiles.ProfilesScreen
 import com.jagapathi.slidekick.ui.profiles.ProfilesViewModel
 import com.jagapathi.slidekick.ui.search.PlaceScreen
+import com.jagapathi.slidekick.ui.settings.SettingsCategory
 import com.jagapathi.slidekick.ui.settings.SettingsScreen
 import com.jagapathi.slidekick.ui.settings.SettingsViewModel
 import kotlinx.serialization.Serializable
@@ -46,7 +47,7 @@ data object Profiles
 data class Main(val profileId: String)
 
 @Serializable
-data object Settings
+data class Settings(val initialCategory: String = SettingsCategory.Appearance.name)
 
 @Serializable
 data class Album(val id: String)
@@ -65,7 +66,8 @@ data class Place(
 fun NavGraph(
     navController: NavHostController,
     startDestination: Any,
-    activeProfile: () -> UserProfile? = { null }
+    activeProfile: () -> UserProfile? = { null },
+    consumeOpenScreensaverSettings: () -> Boolean = { false }
 ) {
     fun replaceRoot(destination: Any) {
         navController.navigate(destination) {
@@ -126,7 +128,12 @@ fun NavGraph(
 
             ProfilesScreen(
                 viewModel = profilesViewModel,
-                onOpenProfile = { profileId -> replaceRoot(Main(profileId)) },
+                onOpenProfile = { profileId ->
+                    replaceRoot(Main(profileId))
+                    if (consumeOpenScreensaverSettings()) {
+                        navController.navigate(Settings(SettingsCategory.Screensaver.name))
+                    }
+                },
                 onAddProfile = { serverUrl ->
                     if (entry.isResumed()) navController.navigate(Auth(prefillServerUrl = serverUrl))
                 },
@@ -145,7 +152,7 @@ fun NavGraph(
             MainScreen(
                 viewModel = mainViewModel,
                 onNavigateToSettings = {
-                    if (entry.isResumed()) navController.navigate(Settings)
+                    if (entry.isResumed()) navController.navigate(Settings())
                 },
                 onSwitchProfile = {
                     if (entry.isResumed()) navController.navigate(Profiles)
@@ -170,13 +177,17 @@ fun NavGraph(
         }
 
         composable<Settings> { entry ->
+            val route = entry.toRoute<Settings>()
+            val initialCategory = SettingsCategory.entries.find { it.name == route.initialCategory }
+                ?: SettingsCategory.Appearance
             val settingsViewModel: SettingsViewModel = hiltViewModel()
             SettingsScreen(
                 viewModel = settingsViewModel,
                 onForgotPin = { profile -> openForgotPin(entry, profile) },
                 onBackClick = {
                     if (entry.isResumed()) navController.popBackStack()
-                }
+                },
+                initialCategory = initialCategory
             )
         }
 

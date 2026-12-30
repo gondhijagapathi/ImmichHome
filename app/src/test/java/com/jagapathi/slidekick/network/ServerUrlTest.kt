@@ -85,4 +85,19 @@ class ServerUrlTest {
         assertFalse(isLocalNetworkUrl("not-a-url"))
         assertFalse(isLocalNetworkUrl(""))
     }
+
+    @Test
+    fun `flags only public cleartext http urls`() {
+        assertTrue(isCleartextPublicUrl("http://photos.example.com"))
+        assertTrue(isCleartextPublicUrl("http://8.8.8.8:2283"))
+
+        assertFalse(isCleartextPublicUrl("https://photos.example.com"))
+        assertFalse(isCleartextPublicUrl("http://192.168.1.20:2283"))
+        assertFalse(isCleartextPublicUrl("http://immich.local:2283"))
+        assertFalse(isCleartextPublicUrl("http://nas:2283"))
+        assertFalse(isCleartextPublicUrl("http://localhost:2283"))
+        assertFalse(isCleartextPublicUrl("http://127.0.0.1:2283"))
+        assertFalse(isCleartextPublicUrl("http://[::1]:2283"))
+        assertFalse(isCleartextPublicUrl("not-a-url"))
+    }
 }

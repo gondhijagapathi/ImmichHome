@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Strip Media3 ExoPlayer's transitive WAKE_LOCK permission; playback uses View.keepScreenOn. -->
+    <uses-permission
+        android:name="android.permission.WAKE_LOCK"
+        tools:node="remove" />
 
     <queries>
         <intent>
@@ -41,6 +45,11 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity-alias
+            android:name=".ScreensaverSettingsActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity" />
 
         <service
             android:name=".screensaver.ImmichDreamService"
