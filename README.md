@@ -99,14 +99,14 @@ and install it onto the TV in any of these ways:
 
   ```sh
   adb connect <tv-ip-address>
-  adb install Slidekick-3.3.0.apk
+  adb install Slidekick-3.3.1.apk
   ```
 
 To update a sideloaded build, install a newer release the same way (or use Obtainium). You stay
 logged in across upgrades.
 
-Release APKs (v3.0+) are signed with a certificate whose SHA-256 fingerprint is
-`4E:1D:20:3F:34:1C:C2:8D:1D:64:59:0E:61:63:1E:71:C1:88:CD:A7:72:B7:54:81:CF:B8:0E:F9:5B:64:4F:49`.
+Release APKs (v3.3.1+) are signed with a certificate whose SHA-256 fingerprint is
+`A7:6D:49:BD:60:6F:7E:0F:35:6F:55:19:40:B5:C5:79:91:93:31:A6:31:9F:DC:FF:1B:36:2B:A1:1A:E1:98:3F`.
 
 To build it yourself instead, see [Development](#development).
 

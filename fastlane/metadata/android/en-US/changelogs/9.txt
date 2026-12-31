@@ -1,0 +1,2 @@
+- Rotated the release signing key to a new 4096-bit RSA Slidekick certificate ahead of Google Play launch.
+- Note: Uninstall v3.3.0 or earlier once before installing v3.3.1; future updates install in place.
