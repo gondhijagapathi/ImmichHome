@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.2] - 2027-01-01
+
+### Changed
+- Replaced the XML vector Android TV launcher banner with a 320×180 opaque PNG (`drawable-xhdpi/banner.png`) for Google Play Android TV compatibility.
+- Updated the release GitHub Actions workflow to also build, sign, verify, and attach the Google Play App Bundle (`Slidekick-<version>.aab`) as a workflow artifact.
+
 ## [3.3.1] - 2027-01-01
 
 > **Upgrade note:** Starting with v3.3.1, release APKs use a new 4096-bit RSA signing key (`A7:6D:49:BD:60:6F:7E:0F:35:6F:55:19:40:B5:C5:79:91:93:31:A6:31:9F:DC:FF:1B:36:2B:A1:1A:E1:98:3F`) ahead of Google Play launch. Uninstall v3.3.0 or earlier once before installing v3.3.1; all subsequent updates install in place.
@@ -122,7 +128,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Owned and shared Albums and People tabs with dedicated photo grids.
 - Read-only API key login via local QR phone pairing or manual entry.
 
-[Unreleased]: https://github.com/gondhijagapathi/Slidekick/compare/v3.3.1...HEAD
+[Unreleased]: https://github.com/gondhijagapathi/Slidekick/compare/v3.3.2...HEAD
+[3.3.2]: https://github.com/gondhijagapathi/Slidekick/compare/v3.3.1...v3.3.2
 [3.3.1]: https://github.com/gondhijagapathi/Slidekick/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/gondhijagapathi/Slidekick/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/gondhijagapathi/Slidekick/compare/v3.1.0...v3.2.0

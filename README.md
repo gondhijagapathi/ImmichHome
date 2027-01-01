@@ -99,7 +99,7 @@ and install it onto the TV in any of these ways:
 
   ```sh
   adb connect <tv-ip-address>
-  adb install Slidekick-3.3.1.apk
+  adb install Slidekick-3.3.2.apk
   ```
 
 To update a sideloaded build, install a newer release the same way (or use Obtainium). You stay

@@ -1,0 +1,2 @@
+- Switched the Android TV launcher banner to a 320x180 PNG for Google Play Android TV compliance.
+- Added signed Google Play App Bundle (.aab) builds to the release pipeline.
