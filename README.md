@@ -292,9 +292,10 @@ write-only):
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, update [`CHANGELOG.md`](CHANGELOG.md),
    add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, and merge to `main`.
 2. Push a matching tag (`git tag v3.0 && git push origin v3.0`) or trigger **Actions → Release →
-   Run workflow**. The workflow runs tests and lint, builds and signs `Slidekick-<version>.apk`,
-   verifies the signature with `apksigner`, computes the APK and certificate SHA-256 digests, and
-   uploads the APK to the GitHub Release.
+   Run workflow**. The workflow runs tests and lint, builds and signs both `Slidekick-<version>.apk`
+   and `Slidekick-<version>.aab`, verifies their signatures (`apksigner` / `jarsigner`), computes
+   SHA-256 digests, uploads the APK to the GitHub Release, and attaches the `.aab` as a workflow
+   artifact on the Actions run for Google Play upload.
 
 #### Local signed build
 
