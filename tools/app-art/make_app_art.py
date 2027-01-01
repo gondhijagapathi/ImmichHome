@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Generates Slidekick's original launcher icon, monochrome icon, Android TV banner vector
-drawables, and Google Play Store raster graphics — with zero external fetches and zero
+Generates Slidekick's original launcher icon, monochrome icon, Android TV banner PNG,
+and Google Play Store raster graphics — with zero external fetches and zero
 third-party brand artwork.
 
     python3 tools/app-art/make_app_art.py
@@ -10,16 +10,17 @@ Writes Android vector drawables under app/src/main/res/drawable/:
 - ic_launcher_foreground.xml: original stacked photo-slide & gallery landscape emblem, 60dp wide,
   centered in the 108dp adaptive icon safe zone.
 - ic_launcher_monochrome.xml: single-color silhouette for Android 13+ themed icons.
-- banner.xml: 320x180dp Android TV banner pairing the Slidekick emblem with the "Slidekick"
-  wordmark (outlines derived from SIL OFL-licensed Liberation Sans Bold) on a twilight slate
-  gradient background.
+
+Writes the Android TV launcher banner raster PNG under app/src/main/res/drawable-xhdpi/:
+- banner.png: 320x180 24-bit RGB PNG (no alpha) pairing the Slidekick emblem with the "Slidekick"
+  wordmark on a twilight slate gradient background, matching Google Play's Android TV banner spec.
 
 Writes Google Play Store raster PNGs under fastlane/metadata/android/en-US/images/:
 - icon.png: 512x512 32-bit RGBA PNG (full-bleed; Google Play applies its own rounded mask).
 - featureGraphic.png: 1024x500 24-bit RGB PNG (no alpha channel).
 - tvBanner.png: 1280x720 24-bit RGB PNG (no alpha channel).
 
-Pass --vectors-only to regenerate only the Android XML drawables without raster tools.
+Pass --vectors-only to regenerate only the Android XML vector drawables without raster tools.
 """
 
 from __future__ import annotations
@@ -31,11 +32,11 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DRAWABLES = ROOT / "app/src/main/res/drawable"
+RES = ROOT / "app/src/main/res"
+DRAWABLES = RES / "drawable"
+DRAWABLES_XHDPI = RES / "drawable-xhdpi"
 STORE_IMAGES = ROOT / "fastlane/metadata/android/en-US/images"
 ANDROID = 'xmlns:android="http://schemas.android.com/apk/res/android"'
-AAPT = 'xmlns:aapt="http://schemas.android.com/aapt"'
-TOOLS = 'xmlns:tools="http://schemas.android.com/tools"'
 
 WORDMARK_SLIDE_COLOR = "#F3F6FF"
 WORDMARK_KICK_COLOR = "#8AB4FF"
@@ -196,77 +197,6 @@ def icon_xml(paths):
     for kind, color, data, sw in paths:
         lines += render_android_path(kind, color, data, sw)
     lines += ["    </group>", "</vector>", ""]
-    return "\n".join(lines)
-
-
-def banner_xml():
-    # Emblem scaled to 58dp on the left of the centered "Slidekick" wordmark.
-    scale = 58.0 / 64.0
-    tx = 46.180
-    ty = 61.227
-    lines = [
-        "<!-- Made by tools/app-art/make_app_art.py. The launcher draws this banner once, so its size",
-        "     doesn't cost anything, and as a vector it stays sharp on any TV. -->",
-        f"<vector {ANDROID}",
-        f"    {AAPT}",
-        f"    {TOOLS}",
-        '    tools:ignore="VectorRaster"',
-        '    android:width="320dp"',
-        '    android:height="180dp"',
-        '    android:viewportWidth="320"',
-        '    android:viewportHeight="180">',
-        '    <path android:pathData="M0,0h320v180h-320z">',
-        '        <aapt:attr name="android:fillColor">',
-        "            <gradient",
-        '                android:endX="320"',
-        '                android:endY="180"',
-        '                android:startX="0"',
-        '                android:startY="0"',
-        '                android:type="linear">',
-        '                <item android:color="#FF1B2238" android:offset="0" />',
-        '                <item android:color="#FF141824" android:offset="0.55" />',
-        '                <item android:color="#FF171426" android:offset="1" />',
-        "            </gradient>",
-        "        </aapt:attr>",
-        "    </path>",
-        '    <path android:pathData="M0,0h320v180h-320z">',
-        '        <aapt:attr name="android:fillColor">',
-        "            <gradient",
-        '                android:centerX="76"',
-        '                android:centerY="88"',
-        '                android:gradientRadius="115"',
-        '                android:type="radial">',
-        '                <item android:color="#2E4B6EE8" android:offset="0" />',
-        '                <item android:color="#004B6EE8" android:offset="1" />',
-        "            </gradient>",
-        "        </aapt:attr>",
-        "    </path>",
-        '    <path android:pathData="M0,0h320v180h-320z">',
-        '        <aapt:attr name="android:fillColor">',
-        "            <gradient",
-        '                android:centerX="272"',
-        '                android:centerY="145"',
-        '                android:gradientRadius="120"',
-        '                android:type="radial">',
-        '                <item android:color="#249B87F5" android:offset="0" />',
-        '                <item android:color="#009B87F5" android:offset="1" />',
-        "            </gradient>",
-        "        </aapt:attr>",
-        "    </path>",
-        "    <group",
-        f'        android:scaleX="{scale:.5f}"',
-        f'        android:scaleY="{scale:.5f}"',
-        f'        android:translateX="{tx:.3f}"',
-        f'        android:translateY="{ty:.3f}">',
-    ]
-    for kind, color, data, sw in EMBLEM_COLOR_PATHS:
-        lines += render_android_path(kind, color, data, sw)
-    lines.append("    </group>")
-    for d in SLIDE_GLYPHS:
-        lines += render_android_path("fill", WORDMARK_SLIDE_COLOR, d, 0, indent="    ")
-    for d in KICK_GLYPHS:
-        lines += render_android_path("fill", WORDMARK_KICK_COLOR, d, 0, indent="    ")
-    lines += ["</vector>", ""]
     return "\n".join(lines)
 
 
@@ -600,20 +530,27 @@ def main() -> None:
     parser.add_argument(
         "--vectors-only",
         action="store_true",
-        help="Only write Android XML vector drawables (skip Play Store PNG generation).",
+        help="Only write Android XML vector drawables (skip raster PNG generation).",
     )
     args = parser.parse_args()
 
-    (DRAWABLES / "banner.xml").write_text(banner_xml(), encoding="utf-8")
     (DRAWABLES / "ic_launcher_foreground.xml").write_text(
         icon_xml(EMBLEM_COLOR_PATHS), encoding="utf-8"
     )
     (DRAWABLES / "ic_launcher_monochrome.xml").write_text(
         icon_xml(EMBLEM_MONO_PATHS), encoding="utf-8"
     )
-    print(f"Wrote banner.xml, ic_launcher_foreground.xml, and ic_launcher_monochrome.xml in {DRAWABLES}")
+    print(f"Wrote ic_launcher_foreground.xml and ic_launcher_monochrome.xml in {DRAWABLES}")
 
     if not args.vectors_only:
+        tv_banner_svg = play_tv_banner_svg()
+        rasterize_svg(
+            tv_banner_svg,
+            DRAWABLES_XHDPI / "banner.png",
+            320,
+            180,
+            keep_alpha=False,
+        )
         rasterize_svg(play_icon_svg(), STORE_IMAGES / "icon.png", 512, 512, keep_alpha=True)
         rasterize_svg(
             play_feature_graphic_svg(),
@@ -623,13 +560,16 @@ def main() -> None:
             keep_alpha=False,
         )
         rasterize_svg(
-            play_tv_banner_svg(),
+            tv_banner_svg,
             STORE_IMAGES / "tvBanner.png",
             1280,
             720,
             keep_alpha=False,
         )
-        print(f"Wrote icon.png (512x512), featureGraphic.png (1024x500), and tvBanner.png (1280x720) in {STORE_IMAGES}")
+        print(
+            f"Wrote banner.png (320x180) in {DRAWABLES_XHDPI} and "
+            f"icon.png (512x512), featureGraphic.png (1024x500), tvBanner.png (1280x720) in {STORE_IMAGES}"
+        )
 
 
 if __name__ == "__main__":
