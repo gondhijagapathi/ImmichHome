@@ -69,6 +69,7 @@ jobs:
           echo "version=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "apk_name=Slidekick-${VERSION_NAME}.apk" >> "$GITHUB_OUTPUT"
+          echo "aab_name=Slidekick-${VERSION_NAME}.aab" >> "$GITHUB_OUTPUT"
           echo "publish=$SHOULD_PUBLISH" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v6
@@ -90,27 +91,34 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
           chmod 600 "$KEYSTORE_PATH"
 
-      - name: Test, lint, and build signed release APK
+      - name: Test, lint, and build signed release APK and AAB
         env:
           SLIDEKICK_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
           SLIDEKICK_RELEASE_STORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
           SLIDEKICK_RELEASE_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SLIDEKICK_RELEASE_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew testDebugUnitTest lintDebug assembleRelease
+        run: ./gradlew testDebugUnitTest lintDebug assembleRelease bundleRelease
 
-      - name: Verify APK signature and compute checksums
+      - name: Verify APK and AAB signatures and compute checksums
         id: verify
         env:
           APK_NAME: ${{ steps.meta.outputs.apk_name }}
+          AAB_NAME: ${{ steps.meta.outputs.aab_name }}
         run: |
           set -euo pipefail
           SIGNED_APK="app/build/outputs/apk/release/app-release.apk"
+          SIGNED_AAB="app/build/outputs/bundle/release/app-release.aab"
           if [ ! -f "$SIGNED_APK" ]; then
             echo "::error::Expected signed APK at $SIGNED_APK (unsigned builds are not allowed for releases)."
             exit 1
           fi
+          if [ ! -f "$SIGNED_AAB" ]; then
+            echo "::error::Expected signed AAB at $SIGNED_AAB (unsigned builds are not allowed for releases)."
+            exit 1
+          fi
 
           cp "$SIGNED_APK" "$APK_NAME"
+          cp "$SIGNED_AAB" "$AAB_NAME"
 
           APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -n 1)
           if [ -z "$APKSIGNER" ]; then
@@ -122,6 +130,7 @@ jobs:
           echo "$CERT_OUTPUT"
 
           APK_SHA256=$(sha256sum "$APK_NAME" | awk '{print $1}')
+          AAB_SHA256=$(sha256sum "$AAB_NAME" | awk '{print $1}')
           CERT_HEX=$(printf '%s\n' "$CERT_OUTPUT" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F]{64}).*/\1/p' | head -n 1 | tr '[:lower:]' '[:upper:]')
           if [ -z "$CERT_HEX" ]; then
             echo "::error::Could not extract signing certificate SHA-256 from apksigner output"
@@ -129,10 +138,33 @@ jobs:
           fi
           CERT_SHA256=$(printf '%s' "$CERT_HEX" | sed 's/../&:/g; s/:$//')
 
+          JARSIGNER_OUTPUT=$(jarsigner -verify "$AAB_NAME")
+          echo "$JARSIGNER_OUTPUT"
+          if ! printf '%s\n' "$JARSIGNER_OUTPUT" | grep -q "jar verified"; then
+            echo "::error::AAB signature verification failed for $AAB_NAME"
+            exit 1
+          fi
+
+          AAB_CERT_SHA256=$(keytool -printcert -jarfile "$AAB_NAME" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([0-9A-Fa-f:]+).*/\1/p' | head -n 1 | tr '[:lower:]' '[:upper:]')
+          if [ "$AAB_CERT_SHA256" != "$CERT_SHA256" ]; then
+            echo "::error::AAB signing certificate ($AAB_CERT_SHA256) does not match APK signing certificate ($CERT_SHA256)"
+            exit 1
+          fi
+
           echo "apk_sha256=$APK_SHA256" >> "$GITHUB_OUTPUT"
+          echo "aab_sha256=$AAB_SHA256" >> "$GITHUB_OUTPUT"
           echo "cert_sha256=$CERT_SHA256" >> "$GITHUB_OUTPUT"
           echo "APK SHA-256: $APK_SHA256"
+          echo "AAB SHA-256: $AAB_SHA256"
           echo "Signing certificate SHA-256: $CERT_SHA256"
+
+      - name: Upload Play Store AAB as workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.meta.outputs.aab_name }}
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
 
       - name: Upload APK and update or create GitHub Release
         env:
