@@ -19,8 +19,8 @@ android {
         applicationId = "com.jagapathi.slidekick"
         minSdk = 28
         targetSdk = 37
-        versionCode = 10
-        versionName = "3.3.2"
+        versionCode = 11
+        versionName = "3.4.0"
     }
 
     androidResources {

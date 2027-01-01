@@ -1,0 +1,3 @@
+- Added Android phone and tablet compatibility alongside Android TV, with full touch navigation, direct touch typing, and responsive portrait layouts.
+- Added tap-to-toggle controls, swipe navigation, touch video seeking, and drag-to-scrub timeline support on touch devices.
+- Added Android 15+ safe-area edge-to-edge inset handling and updated portrait phone store screenshots.

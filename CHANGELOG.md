@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.0] - 2027-01-01
+
+### Added
+- Android phone and tablet support alongside Android TV (`android.software.leanback` set to `required="false"`), keeping the TV layout and D-pad navigation unchanged while adding responsive compact layouts and full touch support.
+- Touch input bridging for TV Material controls (`Modifier.onTouchClick`), direct touch typing in `TvTextField`, safe-area window insets and status/navigation bar contrast on Android 15–17 phones, tap/swipe/close gestures in the full-screen viewer, touch-seekable video progress bar, and tap/drag timeline scrubbing.
+- Portrait phone screenshot generator (`PhoneScreenshotGenerator`) and updated 1080×1920 Fastlane phone screenshots under `fastlane/metadata/android/en-US/images/phoneScreenshots/`.
+
 ## [3.3.2] - 2027-01-01
 
 ### Changed
@@ -128,7 +135,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Owned and shared Albums and People tabs with dedicated photo grids.
 - Read-only API key login via local QR phone pairing or manual entry.
 
-[Unreleased]: https://github.com/gondhijagapathi/Slidekick/compare/v3.3.2...HEAD
+[Unreleased]: https://github.com/gondhijagapathi/Slidekick/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/gondhijagapathi/Slidekick/compare/v3.3.2...v3.4.0
 [3.3.2]: https://github.com/gondhijagapathi/Slidekick/compare/v3.3.1...v3.3.2
 [3.3.1]: https://github.com/gondhijagapathi/Slidekick/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/gondhijagapathi/Slidekick/compare/v3.2.0...v3.3.0

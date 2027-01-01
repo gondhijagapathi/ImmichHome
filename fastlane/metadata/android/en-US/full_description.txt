@@ -13,7 +13,7 @@ Key features:
 - Multiple household profiles: Sign in to multiple Immich accounts across one or more servers, switch profiles on launch, and optionally protect any profile with a local 4-digit PIN.
 
 Requirements:
-- Android TV or Google TV running Android 9 (API 28) or later.
+- Android TV, Google TV, or an Android phone/tablet running Android 9 (API 28) or later.
 - A reachable self-hosted Immich server (targets the Immich v4 API with fallbacks for older servers).
 
 Slidekick is an independent community project and is not affiliated with or endorsed by the Immich project.
