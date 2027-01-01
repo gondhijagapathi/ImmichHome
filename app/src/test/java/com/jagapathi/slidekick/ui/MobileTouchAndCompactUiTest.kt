@@ -1,7 +1,6 @@
 package com.jagapathi.slidekick.ui
 
 import android.app.Application
-import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +20,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.test.core.app.ApplicationProvider
+import coil3.ColorImage
+import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
 import com.jagapathi.slidekick.data.MediaCacheManager
 import com.jagapathi.slidekick.model.AuthMethod
 import com.jagapathi.slidekick.network.PairingServerFactory
@@ -56,7 +59,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.File
 import java.time.LocalDateTime
 import java.time.YearMonth
 
@@ -234,82 +236,82 @@ class MobileTouchAndCompactUiTest {
 
     @Test
     fun assetViewerSupportsTouchTapSwipeAndCloseOnPortraitPhone() {
-        val sampleImage = File(tempFolder.newFolder("viewer-img"), "sample.png").apply {
-            outputStream().use { out ->
-                Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
-                    .compress(Bitmap.CompressFormat.PNG, 100, out)
-            }
-        }
-        val imageUri = sampleImage.toURI().toString()
-        val assets = listOf(
-            TimelineAsset(
-                id = "a1",
-                takenAt = LocalDateTime.of(2025, 6, 10, 12, 0),
-                isImage = true,
-                isFavorite = false,
-                duration = null,
-                thumbhash = null,
-                city = "Bengaluru",
-                country = "India"
-            ),
-            TimelineAsset(
-                id = "a2",
-                takenAt = LocalDateTime.of(2025, 6, 9, 14, 0),
-                isImage = true,
-                isFavorite = false,
-                duration = null,
-                thumbhash = null,
-                city = "Mysuru",
-                country = "India"
-            )
-        )
-        val layout = TimelineLayout(
-            months = listOf(TimelineMonth("2025-06-01", YearMonth.of(2025, 6), 2, assets)),
-            columns = 4
-        )
-        var dismissedAt: AssetPosition? = null
-
-        composeRule.setContent {
-            SlidekickTheme {
-                val formats = rememberTimelineDateFormats()
-                AssetViewer(
-                    layout = layout,
-                    startPosition = AssetPosition(0, 0),
-                    formats = formats,
-                    thumbnailUrl = { imageUri },
-                    previewUrl = { imageUri },
-                    videoUrl = { null },
-                    createPlayer = { error("Unused for still images") },
-                    onLoadMonth = {},
-                    onDismiss = { dismissedAt = it }
+        val imageUri = "memory://test-viewer-sample"
+        val cacheKey = MemoryCache.Key(imageUri)
+        val memoryCache = SingletonImageLoader.get(ApplicationProvider.getApplicationContext()).memoryCache
+        memoryCache?.set(cacheKey, MemoryCache.Value(ColorImage(color = 0xFF336699.toInt(), width = 64, height = 64)))
+        try {
+            val assets = listOf(
+                TimelineAsset(
+                    id = "a1",
+                    takenAt = LocalDateTime.of(2025, 6, 10, 12, 0),
+                    isImage = true,
+                    isFavorite = false,
+                    duration = null,
+                    thumbhash = null,
+                    city = "Bengaluru",
+                    country = "India"
+                ),
+                TimelineAsset(
+                    id = "a2",
+                    takenAt = LocalDateTime.of(2025, 6, 9, 14, 0),
+                    isImage = true,
+                    isFavorite = false,
+                    duration = null,
+                    thumbhash = null,
+                    city = "Mysuru",
+                    country = "India"
                 )
+            )
+            val layout = TimelineLayout(
+                months = listOf(TimelineMonth("2025-06-01", YearMonth.of(2025, 6), 2, assets)),
+                columns = 4
+            )
+            var dismissedAt: AssetPosition? = null
+
+            composeRule.setContent {
+                SlidekickTheme {
+                    val formats = rememberTimelineDateFormats()
+                    AssetViewer(
+                        layout = layout,
+                        startPosition = AssetPosition(0, 0),
+                        formats = formats,
+                        thumbnailUrl = { imageUri },
+                        previewUrl = { imageUri },
+                        videoUrl = { null },
+                        createPlayer = { error("Unused for still images") },
+                        onLoadMonth = {},
+                        onDismiss = { dismissedAt = it }
+                    )
+                }
             }
+
+            composeRule.onNodeWithText("1 of 2").assertIsDisplayed()
+            composeRule.onNodeWithText("Can't load this photo").assertDoesNotExist()
+
+            // Swipe left moves to the next photo.
+            composeRule.onNode(isDialog()).performTouchInput { swipeLeft() }
+            composeRule.onNodeWithText("2 of 2").assertIsDisplayed()
+
+            // Swipe right moves back to the previous photo.
+            composeRule.onNode(isDialog()).performTouchInput { swipeRight() }
+            composeRule.onNodeWithText("1 of 2").assertIsDisplayed()
+
+            // Tap immediately hides details (without waiting for the 4s auto-hide timer), then restores them.
+            composeRule.onNode(isDialog()).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("1 of 2").assertDoesNotExist()
+
+            composeRule.onNode(isDialog()).performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("1 of 2").assertIsDisplayed()
+
+            composeRule.onNodeWithContentDescription("Close").assertIsDisplayed().performClick()
+            composeRule.waitForIdle()
+            assertNotNull(dismissedAt)
+            assertEquals(AssetPosition(0, 0), dismissedAt)
+        } finally {
+            memoryCache?.remove(cacheKey)
         }
-
-        composeRule.onNodeWithText("1 of 2").assertIsDisplayed()
-
-        // Swipe left moves to the next photo.
-        composeRule.onNode(isDialog()).performTouchInput { swipeLeft() }
-        composeRule.onNodeWithText("2 of 2").assertIsDisplayed()
-
-        // Swipe right moves back to the previous photo.
-        composeRule.onNode(isDialog()).performTouchInput { swipeRight() }
-        composeRule.onNodeWithText("1 of 2").assertIsDisplayed()
-
-        // Tap toggles details off, then tapping again restores them along with Close button.
-        composeRule.onNode(isDialog()).performClick()
-        composeRule.waitUntil(timeoutMillis = 3_000L) {
-            composeRule.onAllNodes(hasText("1 of 2")).fetchSemanticsNodes().isEmpty()
-        }
-        composeRule.onNode(isDialog()).performClick()
-        composeRule.waitUntil(timeoutMillis = 3_000L) {
-            composeRule.onAllNodes(hasText("1 of 2")).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("1 of 2").assertIsDisplayed()
-
-        composeRule.onNodeWithContentDescription("Close").assertIsDisplayed().performClick()
-        composeRule.waitForIdle()
-        assertNotNull(dismissedAt)
-        assertEquals(AssetPosition(0, 0), dismissedAt)
     }
 }
