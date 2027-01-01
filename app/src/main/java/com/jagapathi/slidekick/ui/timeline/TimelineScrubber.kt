@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,8 +39,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -67,18 +72,27 @@ internal fun TimelineScrubber(
     onMonthPreview: (month: Int) -> Unit,
     onMonthSelected: (month: Int) -> Unit,
     onReturn: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    var isDragging by remember { mutableStateOf(false) }
     var selectedMonth by remember { mutableIntStateOf(0) }
     var hasMoved by remember { mutableStateOf(false) }
     var containerHeightPx by remember { mutableIntStateOf(0) }
+    val currentOnMonthPreview by rememberUpdatedState(onMonthPreview)
+    val currentOnMonthSelected by rememberUpdatedState(onMonthSelected)
+
+    val railWidth = if (compact) TimelineDefaults.CompactScrubberWidth else RailWidth
+    val trackX = if (compact) CompactTrackX else TrackX
+    val yearLabelStart = if (compact) CompactYearLabelStart else YearLabelStart
+    val isActive = isFocused || isDragging
 
     fun monthTop(month: Int) = monthTops.getOrElse(month) { 1f }
 
     // Read inside layout/offset lambdas so scrolling moves the thumb without recomposing the rail.
     val thumbFraction: () -> Float = {
-        if (isFocused) {
+        if (isActive) {
             monthTop(selectedMonth)
         } else {
             val current = position()
@@ -98,25 +112,72 @@ internal fun TimelineScrubber(
         }
     }
 
-    // While focused, the thumb grows into a handle in the text colour, and the track and year
-    // labels brighten. Kept as a State read only in draw/layer lambdas so focusing never recomposes.
-    val focusState = animateFloatAsState(if (isFocused) 1f else 0f, label = "ScrubberFocus")
+    // While focused or dragged, the thumb grows into a handle in the text colour, and the track
+    // and year labels brighten. Kept as a State read only in draw/layer lambdas so focusing never recomposes.
+    val focusState = animateFloatAsState(if (isActive) 1f else 0f, label = "ScrubberFocus")
     val focus = remember(focusState) { { focusState.value } }
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val verticalPaddingPx = with(density) { RailVerticalPadding.toPx() }
     val railHeightPx = (containerHeightPx - verticalPaddingPx * 2).coerceAtLeast(0f)
 
+    fun monthForOffsetY(yPx: Float): Int {
+        if (months.isEmpty()) return 0
+        if (railHeightPx <= 0f) return 0
+        val fraction = ((yPx - verticalPaddingPx) / railHeightPx).coerceIn(0f, 1f)
+        var chosen = 0
+        for (i in months.indices) {
+            if (monthTop(i) <= fraction) chosen = i else break
+        }
+        return chosen
+    }
+
     Box(
         modifier = modifier
-            .width(LabelAreaWidth + RailWidth)
+            .width(LabelAreaWidth + railWidth)
             .onSizeChanged { containerHeightPx = it.height }
     ) {
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .width(RailWidth)
+                .width(railWidth)
                 .fillMaxHeight()
+                .pointerInput(months, monthTops, railHeightPx, verticalPaddingPx) {
+                    detectTapGestures { offset ->
+                        if (months.isEmpty()) return@detectTapGestures
+                        val month = monthForOffsetY(offset.y)
+                        selectedMonth = month
+                        currentOnMonthPreview(month)
+                        currentOnMonthSelected(month)
+                    }
+                }
+                .pointerInput(months, monthTops, railHeightPx, verticalPaddingPx) {
+                    detectVerticalDragGestures(
+                        onDragStart = { offset ->
+                            if (months.isEmpty()) return@detectVerticalDragGestures
+                            isDragging = true
+                            val month = monthForOffsetY(offset.y)
+                            selectedMonth = month
+                            currentOnMonthPreview(month)
+                        },
+                        onVerticalDrag = { change, _ ->
+                            if (months.isEmpty()) return@detectVerticalDragGestures
+                            change.consume()
+                            val month = monthForOffsetY(change.position.y)
+                            if (month != selectedMonth) {
+                                selectedMonth = month
+                                currentOnMonthPreview(month)
+                            }
+                        },
+                        onDragEnd = {
+                            if (isDragging) {
+                                isDragging = false
+                                if (months.isNotEmpty()) currentOnMonthSelected(selectedMonth)
+                            }
+                        },
+                        onDragCancel = { isDragging = false }
+                    )
+                }
                 .onFocusChanged { state ->
                     if (state.isFocused && !isFocused) {
                         selectedMonth = position().month
@@ -170,7 +231,7 @@ internal fun TimelineScrubber(
                         .fillMaxSize()
                         .padding(vertical = RailVerticalPadding)
                 ) {
-                    RailTrack(monthTops = monthTops, onSurface = colors.onSurface, focus = focus)
+                    RailTrack(monthTops = monthTops, trackX = trackX, onSurface = colors.onSurface, focus = focus)
                     val primaryColor = colors.primary
                     val onSurfaceColor = colors.onSurface
                     Box(
@@ -181,7 +242,7 @@ internal fun TimelineScrubber(
                                     y = (railHeightPx * thumbFraction() - FocusedThumbHeight.toPx() / 2).roundToInt()
                                 )
                             }
-                            .padding(start = TrackX - FocusedThumbWidth / 2)
+                            .padding(start = trackX - FocusedThumbWidth / 2)
                             .size(FocusedThumbWidth, FocusedThumbHeight)
                             .drawBehind {
                                 val f = focus()
@@ -203,22 +264,24 @@ internal fun TimelineScrubber(
                     monthTops = monthTops,
                     railHeightPx = railHeightPx,
                     topPaddingPx = verticalPaddingPx,
+                    yearLabelStart = yearLabelStart,
                     color = colors.onSurface,
                     focus = focus
                 )
             }
         }
 
-        if ((isFocused || showLabelAfterScroll) && containerHeightPx > 0) {
+        if ((isActive || showLabelAfterScroll) && containerHeightPx > 0) {
             ScrubberLabel(
                 months = months,
                 formats = formats,
-                isFocused = isFocused,
+                isActive = isActive,
                 selectedMonth = selectedMonth,
                 position = position,
                 thumbFraction = thumbFraction,
                 railHeightPx = railHeightPx,
                 maxHeightPx = containerHeightPx.toFloat(),
+                railWidth = railWidth,
                 modifier = Modifier.align(Alignment.TopEnd)
             )
         }
@@ -229,17 +292,18 @@ internal fun TimelineScrubber(
 private fun ScrubberLabel(
     months: List<TimelineMonth>,
     formats: TimelineDateFormats,
-    isFocused: Boolean,
+    isActive: Boolean,
     selectedMonth: Int,
     position: () -> ScrubberPosition,
     thumbFraction: () -> Float,
     railHeightPx: Float,
     maxHeightPx: Float,
+    railWidth: Dp,
     modifier: Modifier = Modifier
 ) {
     // Only recompose the pill text when the month changes, not on every scrolled row.
-    val labelMonth by remember(months, isFocused, selectedMonth, position) {
-        derivedStateOf { (if (isFocused) selectedMonth else position().month).coerceIn(months.indices) }
+    val labelMonth by remember(months, isActive, selectedMonth, position) {
+        derivedStateOf { (if (isActive) selectedMonth else position().month).coerceIn(months.indices) }
     }
     Box(
         contentAlignment = Alignment.Center,
@@ -249,7 +313,7 @@ private fun ScrubberLabel(
                 val maxY = (maxHeightPx - labelHeightPx).coerceAtLeast(0f)
                 val y = (railHeightPx * thumbFraction() + RailVerticalPadding.toPx() - labelHeightPx / 2)
                     .coerceIn(0f, maxY)
-                IntOffset(x = -RailWidth.roundToPx(), y = y.roundToInt())
+                IntOffset(x = -railWidth.roundToPx(), y = y.roundToInt())
             }
             .height(LabelHeight)
             .background(MaterialTheme.colorScheme.inverseSurface, CircleShape)
@@ -268,7 +332,7 @@ private fun ScrubberLabel(
  * [focus], from 0 to 1.
  */
 @Composable
-private fun RailTrack(monthTops: FloatArray, onSurface: Color, focus: () -> Float) {
+private fun RailTrack(monthTops: FloatArray, trackX: Dp, onSurface: Color, focus: () -> Float) {
     val idleTrack = remember(onSurface) { onSurface.copy(alpha = 0.25f) }
     val focusedTrack = remember(onSurface) { onSurface.copy(alpha = 0.6f) }
     val idleDot = remember(onSurface) { onSurface.copy(alpha = 0.5f) }
@@ -277,7 +341,7 @@ private fun RailTrack(monthTops: FloatArray, onSurface: Color, focus: () -> Floa
         val f = focus()
         val trackColor = lerp(idleTrack, focusedTrack, f)
         val dotColor = lerp(idleDot, focusedDot, f)
-        val x = TrackX.toPx()
+        val x = trackX.toPx()
         val strokeWidth = 2.dp.toPx()
         val dotRadius = 2.dp.toPx()
         val minGap = MinDotGap.toPx()
@@ -299,6 +363,7 @@ private fun YearLabels(
     monthTops: FloatArray,
     railHeightPx: Float,
     topPaddingPx: Float,
+    yearLabelStart: Dp,
     color: Color,
     focus: () -> Float
 ) {
@@ -334,7 +399,7 @@ private fun YearLabels(
                 color = color,
                 modifier = Modifier
                     .offset { IntOffset(x = 0, y = yPx) }
-                    .padding(start = YearLabelStart)
+                    .padding(start = yearLabelStart)
             )
         }
     }
@@ -343,7 +408,9 @@ private fun YearLabels(
 private val RailWidth = TimelineDefaults.ScrubberWidth
 private val RailVerticalPadding = 28.dp
 private val YearLabelStart = 10.dp
+private val CompactYearLabelStart = 4.dp
 private val TrackX = 48.dp
+private val CompactTrackX = 44.dp
 private val ThumbWidth = 18.dp
 private val ThumbHeight = 4.dp
 private val FocusedThumbWidth = 22.dp

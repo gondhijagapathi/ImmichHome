@@ -7,7 +7,9 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,7 +85,9 @@ import com.jagapathi.slidekick.ui.components.ProfileAvatar
 import com.jagapathi.slidekick.ui.components.QrCodeBox
 import com.jagapathi.slidekick.ui.components.SetPinDialog
 import com.jagapathi.slidekick.ui.components.asString
+import com.jagapathi.slidekick.ui.components.isCompactWidth
 import com.jagapathi.slidekick.ui.components.lockoutSeconds
+import com.jagapathi.slidekick.ui.components.onTouchClick
 import com.jagapathi.slidekick.ui.components.rememberAvatarFile
 import com.jagapathi.slidekick.ui.components.toMessage
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
@@ -233,138 +237,185 @@ fun SettingsScreen(
         }
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(48.dp)
-    ) {
-        // Left Side: Categories
-        Column(
-            modifier = Modifier
-                .weight(0.36f)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
-        ) {
-            Text(
-                text = stringResource(R.string.settings),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(bottom = 24.dp)
-            )
-
-            SettingsCategory.entries.forEach { category ->
-                CategoryItem(
-                    category = category,
-                    isSelected = selectedCategory == category,
-                    onSelected = {
-                        selectedCategory = category
-                        viewModel.clearPinStatus()
-                    },
-                    modifier = Modifier.focusRequester(categoryFocusRequesters.getValue(category))
+    val isCompact = isCompactWidth()
+    val categoryContent: @Composable () -> Unit = {
+        when (selectedCategory) {
+            SettingsCategory.Appearance -> {
+                AppearanceSettings(
+                    currentTheme = currentTheme,
+                    onThemeSelected = viewModel::setTheme
+                )
+            }
+            SettingsCategory.Viewer -> {
+                ViewerAndSlideshowSettings(
+                    viewer = viewerPrefs,
+                    slideshow = slideshowPrefs,
+                    onTogglePhotoQuality = viewModel::togglePhotoQuality,
+                    onToggleLivePhotoAutoPlay = viewModel::toggleAutoPlayLivePhotos,
+                    onCycleInterval = viewModel::cycleSlideshowInterval,
+                    onToggleShuffle = viewModel::toggleSlideshowShuffle,
+                    onToggleKenBurns = viewModel::toggleSlideshowKenBurns,
+                    onToggleCaption = viewModel::toggleSlideshowCaption,
+                    onToggleClock = viewModel::toggleSlideshowClock
+                )
+            }
+            SettingsCategory.Screensaver -> {
+                val context = LocalContext.current
+                val canOpenDreamSettings = remember(context) {
+                    Intent(Settings.ACTION_DREAM_SETTINGS).resolveActivity(context.packageManager) != null
+                }
+                val boundProfile = remember(profiles, screensaverPrefs.profileId) {
+                    profiles.find { it.id == screensaverPrefs.profileId }
+                }
+                ScreensaverSettingsPane(
+                    activeProfile = activeProfile,
+                    boundProfile = boundProfile,
+                    preferences = screensaverPrefs,
+                    canOpenDreamSettings = canOpenDreamSettings,
+                    systemSettingsUnavailable = systemDreamSettingsError,
+                    previewButtonFocus = previewButtonFocus,
+                    onToggleEnabled = viewModel::toggleScreensaverForActiveProfile,
+                    onToggleAllowWhenPinLocked = viewModel::toggleAllowScreensaverWhenPinLocked,
+                    onCycleSource = viewModel::cycleScreensaverSource,
+                    onCycleInterval = viewModel::cycleScreensaverInterval,
+                    onToggleKenBurns = viewModel::toggleScreensaverKenBurns,
+                    onToggleClock = viewModel::toggleScreensaverClock,
+                    onToggleCaption = viewModel::toggleScreensaverCaption,
+                    onPreview = viewModel::startScreensaverPreview,
+                    onOpenSystemSettings = {
+                        try {
+                            systemDreamSettingsError = false
+                            context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
+                        } catch (_: ActivityNotFoundException) {
+                            systemDreamSettingsError = true
+                        } catch (_: SecurityException) {
+                            systemDreamSettingsError = true
+                        }
+                    }
+                )
+            }
+            SettingsCategory.Profile -> {
+                val profile = activeProfile
+                if (profile != null) {
+                    val version = avatarVersions[profile.id] ?: 0L
+                    val avatar = rememberAvatarFile(profile.id, version, viewModel::avatarFile)
+                    ProfileSettings(
+                        profile = profile,
+                        avatarFile = avatar.file,
+                        avatarVersion = version,
+                        fallbackUrl = if (avatar.isResolved) profile.profilePictureUrl else null,
+                        statusRes = pinStatusRes,
+                        primaryPinActionFocus = primaryPinActionFocus,
+                        customHeadersButtonFocus = customHeadersButtonFocus,
+                        onSetPin = viewModel::onSetPinClick,
+                        onChangePin = viewModel::onChangePinClick,
+                        onRemovePin = viewModel::onRemovePinClick,
+                        onEditCustomHeaders = { showCustomHeadersDialog = true }
+                    )
+                }
+            }
+            SettingsCategory.About -> {
+                AboutAndDiagnosticsSettings(
+                    activeProfile = activeProfile,
+                    diagnosticsState = diagnosticsState,
+                    cacheSizeBytes = cacheSizeBytes,
+                    isClearingCache = isClearingCache,
+                    cacheStatusRes = cacheStatusRes,
+                    appVersionName = viewModel.appVersionName,
+                    appVersionCode = viewModel.appVersionCode,
+                    sourceCodeUrl = viewModel.sourceCodeUrl,
+                    sourceCodeButtonFocus = sourceCodeButtonFocus,
+                    privacyPolicyButtonFocus = privacyPolicyButtonFocus,
+                    onTestConnection = viewModel::runConnectionDiagnostics,
+                    onClearCache = viewModel::clearPhotoCache,
+                    onShowSourceCodeQr = { showSourceCodeDialog = true },
+                    onShowPrivacyPolicyQr = { showPrivacyPolicyDialog = true }
                 )
             }
         }
+    }
 
-        Spacer(modifier = Modifier.width(48.dp))
-
-        // Right Side: Content
-        Box(
+    if (isCompact) {
+        Column(
             modifier = Modifier
-                .weight(0.64f)
-                .fillMaxHeight()
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            when (selectedCategory) {
-                SettingsCategory.Appearance -> {
-                    AppearanceSettings(
-                        currentTheme = currentTheme,
-                        onThemeSelected = viewModel::setTheme
+            Text(
+                text = stringResource(R.string.settings),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 12.dp)
+            ) {
+                SettingsCategory.entries.forEach { category ->
+                    val requester = categoryFocusRequesters.getValue(category)
+                    CompactCategoryChip(
+                        category = category,
+                        isSelected = selectedCategory == category,
+                        onSelected = {
+                            selectedCategory = category
+                            viewModel.clearPinStatus()
+                            requester.tryRequestFocus()
+                        },
+                        modifier = Modifier.focusRequester(requester)
                     )
                 }
-                SettingsCategory.Viewer -> {
-                    ViewerAndSlideshowSettings(
-                        viewer = viewerPrefs,
-                        slideshow = slideshowPrefs,
-                        onTogglePhotoQuality = viewModel::togglePhotoQuality,
-                        onToggleLivePhotoAutoPlay = viewModel::toggleAutoPlayLivePhotos,
-                        onCycleInterval = viewModel::cycleSlideshowInterval,
-                        onToggleShuffle = viewModel::toggleSlideshowShuffle,
-                        onToggleKenBurns = viewModel::toggleSlideshowKenBurns,
-                        onToggleCaption = viewModel::toggleSlideshowCaption,
-                        onToggleClock = viewModel::toggleSlideshowClock
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                categoryContent()
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(48.dp)
+        ) {
+            // Left Side: Categories
+            Column(
+                modifier = Modifier
+                    .weight(0.36f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = stringResource(R.string.settings),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.padding(bottom = 24.dp)
+                )
+
+                SettingsCategory.entries.forEach { category ->
+                    CategoryItem(
+                        category = category,
+                        isSelected = selectedCategory == category,
+                        onSelected = {
+                            selectedCategory = category
+                            viewModel.clearPinStatus()
+                        },
+                        modifier = Modifier.focusRequester(categoryFocusRequesters.getValue(category))
                     )
                 }
-                SettingsCategory.Screensaver -> {
-                    val context = LocalContext.current
-                    val canOpenDreamSettings = remember(context) {
-                        Intent(Settings.ACTION_DREAM_SETTINGS).resolveActivity(context.packageManager) != null
-                    }
-                    val boundProfile = remember(profiles, screensaverPrefs.profileId) {
-                        profiles.find { it.id == screensaverPrefs.profileId }
-                    }
-                    ScreensaverSettingsPane(
-                        activeProfile = activeProfile,
-                        boundProfile = boundProfile,
-                        preferences = screensaverPrefs,
-                        canOpenDreamSettings = canOpenDreamSettings,
-                        systemSettingsUnavailable = systemDreamSettingsError,
-                        previewButtonFocus = previewButtonFocus,
-                        onToggleEnabled = viewModel::toggleScreensaverForActiveProfile,
-                        onToggleAllowWhenPinLocked = viewModel::toggleAllowScreensaverWhenPinLocked,
-                        onCycleSource = viewModel::cycleScreensaverSource,
-                        onCycleInterval = viewModel::cycleScreensaverInterval,
-                        onToggleKenBurns = viewModel::toggleScreensaverKenBurns,
-                        onToggleClock = viewModel::toggleScreensaverClock,
-                        onToggleCaption = viewModel::toggleScreensaverCaption,
-                        onPreview = viewModel::startScreensaverPreview,
-                        onOpenSystemSettings = {
-                            try {
-                                systemDreamSettingsError = false
-                                context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
-                            } catch (_: ActivityNotFoundException) {
-                                systemDreamSettingsError = true
-                            } catch (_: SecurityException) {
-                                systemDreamSettingsError = true
-                            }
-                        }
-                    )
-                }
-                SettingsCategory.Profile -> {
-                    val profile = activeProfile
-                    if (profile != null) {
-                        val version = avatarVersions[profile.id] ?: 0L
-                        val avatar = rememberAvatarFile(profile.id, version, viewModel::avatarFile)
-                        ProfileSettings(
-                            profile = profile,
-                            avatarFile = avatar.file,
-                            avatarVersion = version,
-                            fallbackUrl = if (avatar.isResolved) profile.profilePictureUrl else null,
-                            statusRes = pinStatusRes,
-                            primaryPinActionFocus = primaryPinActionFocus,
-                            customHeadersButtonFocus = customHeadersButtonFocus,
-                            onSetPin = viewModel::onSetPinClick,
-                            onChangePin = viewModel::onChangePinClick,
-                            onRemovePin = viewModel::onRemovePinClick,
-                            onEditCustomHeaders = { showCustomHeadersDialog = true }
-                        )
-                    }
-                }
-                SettingsCategory.About -> {
-                    AboutAndDiagnosticsSettings(
-                        activeProfile = activeProfile,
-                        diagnosticsState = diagnosticsState,
-                        cacheSizeBytes = cacheSizeBytes,
-                        isClearingCache = isClearingCache,
-                        cacheStatusRes = cacheStatusRes,
-                        appVersionName = viewModel.appVersionName,
-                        appVersionCode = viewModel.appVersionCode,
-                        sourceCodeUrl = viewModel.sourceCodeUrl,
-                        sourceCodeButtonFocus = sourceCodeButtonFocus,
-                        privacyPolicyButtonFocus = privacyPolicyButtonFocus,
-                        onTestConnection = viewModel::runConnectionDiagnostics,
-                        onClearCache = viewModel::clearPhotoCache,
-                        onShowSourceCodeQr = { showSourceCodeDialog = true },
-                        onShowPrivacyPolicyQr = { showPrivacyPolicyDialog = true }
-                    )
-                }
+            }
+
+            Spacer(modifier = Modifier.width(48.dp))
+
+            // Right Side: Content
+            Box(
+                modifier = Modifier
+                    .weight(0.64f)
+                    .fillMaxHeight()
+            ) {
+                categoryContent()
             }
         }
     }
@@ -387,6 +438,9 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .focusRequester(previewFocus)
+                    .clickable(interactionSource = null, indication = null) {
+                        viewModel.stopScreensaverPreview()
+                    }
                     .onKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown && !event.key.isSystemVolumeOrPowerKey()) {
                             viewModel.stopScreensaverPreview()
@@ -476,6 +530,46 @@ private fun Key.isSystemVolumeOrPowerKey(): Boolean =
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
+private fun CompactCategoryChip(
+    category: SettingsCategory,
+    isSelected: Boolean,
+    onSelected: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onSelected,
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+            focusedContainerColor = MaterialTheme.colorScheme.onSurface,
+            contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface
+        ),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(20.dp)),
+        modifier = modifier.onTouchClick(onClick = onSelected)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(category.iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(category.titleRes),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
 private fun CategoryItem(
     category: SettingsCategory,
     isSelected: Boolean,
@@ -495,6 +589,7 @@ private fun CategoryItem(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
+            .onTouchClick(onClick = onSelected)
     ) {
         Row(
             modifier = Modifier
@@ -534,7 +629,11 @@ private fun AppearanceSettings(
     currentTheme: AppTheme,
     onThemeSelected: (AppTheme) -> Unit
 ) {
-    Column {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+    ) {
         Text(
             text = stringResource(R.string.settings_appearance),
             style = MaterialTheme.typography.headlineSmall,
@@ -1267,6 +1366,7 @@ private fun QrLinkDialog(
     val closeFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { closeFocus.tryRequestFocus() }
 
+    val isCompact = isCompactWidth()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1274,27 +1374,28 @@ private fun QrLinkDialog(
         Surface(
             shape = RoundedCornerShape(16.dp),
             colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier
-                .widthIn(min = 480.dp, max = 660.dp)
-                .padding(24.dp)
+            modifier = if (isCompact) {
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            } else {
+                Modifier
+                    .widthIn(min = 480.dp, max = 660.dp)
+                    .padding(24.dp)
+            }
         ) {
-            Column(modifier = Modifier.padding(28.dp)) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(if (isCompact) 20.dp else 28.dp)
+            ) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineSmall
                 )
                 Spacer(modifier = Modifier.height(14.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    QrCodeBox(
-                        content = url,
-                        contentDescription = qrContentDescription,
-                        modifier = Modifier.size(180.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
+                val infoColumn: @Composable (Modifier) -> Unit = { colModifier ->
+                    Column(modifier = colModifier) {
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodyMedium,
@@ -1308,6 +1409,33 @@ private fun QrLinkDialog(
                         )
                     }
                 }
+                if (isCompact) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        QrCodeBox(
+                            content = url,
+                            contentDescription = qrContentDescription,
+                            modifier = Modifier.size(180.dp)
+                        )
+                        infoColumn(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        QrCodeBox(
+                            content = url,
+                            contentDescription = qrContentDescription,
+                            modifier = Modifier.size(180.dp)
+                        )
+                        infoColumn(Modifier.weight(1f))
+                    }
+                }
                 Spacer(modifier = Modifier.height(20.dp))
                 Row(
                     horizontalArrangement = Arrangement.End,
@@ -1315,7 +1443,9 @@ private fun QrLinkDialog(
                 ) {
                     Button(
                         onClick = onDismiss,
-                        modifier = Modifier.focusRequester(closeFocus)
+                        modifier = Modifier
+                            .focusRequester(closeFocus)
+                            .onTouchClick(onClick = onDismiss)
                     ) {
                         Text(stringResource(R.string.close))
                     }
@@ -1347,6 +1477,7 @@ private fun SettingsValueOption(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp)
+            .onTouchClick(onClick = onClick)
     ) {
         Row(
             modifier = Modifier
@@ -1401,6 +1532,7 @@ private fun SettingsActionOption(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
+            .onTouchClick(onClick = onClick)
     ) {
         Row(
             modifier = Modifier
@@ -1442,6 +1574,7 @@ private fun ThemeOption(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
+            .onTouchClick(onClick = onClick)
     ) {
         Row(
             modifier = Modifier

@@ -115,6 +115,7 @@ fun CustomHeadersDialog(
         }
     }
 
+    val isCompact = isCompactWidth()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -122,9 +123,15 @@ fun CustomHeadersDialog(
         Surface(
             shape = RoundedCornerShape(16.dp),
             colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier
-                .widthIn(min = 480.dp, max = 640.dp)
-                .padding(16.dp)
+            modifier = if (isCompact) {
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            } else {
+                Modifier
+                    .widthIn(min = 480.dp, max = 640.dp)
+                    .padding(16.dp)
+            }
         ) {
             Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
                 Text(
@@ -180,11 +187,13 @@ fun CustomHeadersDialog(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
+                                    val removeHeader = {
+                                        onRemoveHeader(entry.name)
+                                        error = null
+                                    }
                                     IconButton(
-                                        onClick = {
-                                            onRemoveHeader(entry.name)
-                                            error = null
-                                        }
+                                        onClick = removeHeader,
+                                        modifier = Modifier.onTouchClick(onClick = removeHeader)
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_delete),
@@ -252,20 +261,22 @@ fun CustomHeadersDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (headers.size < MAX_CUSTOM_HEADERS) {
-                        Button(
-                            onClick = {
-                                val validation = onAddHeader(name, value)
-                                if (validation == null) {
-                                    name = ""
-                                    value = ""
-                                    error = null
-                                    if (headers.size + 1 < MAX_CUSTOM_HEADERS) {
-                                        nameFocus.tryRequestFocus()
-                                    }
-                                } else {
-                                    error = validation
+                        val submitHeader = {
+                            val validation = onAddHeader(name, value)
+                            if (validation == null) {
+                                name = ""
+                                value = ""
+                                error = null
+                                if (headers.size + 1 < MAX_CUSTOM_HEADERS) {
+                                    nameFocus.tryRequestFocus()
                                 }
+                            } else {
+                                error = validation
                             }
+                        }
+                        Button(
+                            onClick = submitHeader,
+                            modifier = Modifier.onTouchClick(onClick = submitHeader)
                         ) {
                             Text(stringResource(R.string.custom_headers_add))
                         }
@@ -273,7 +284,9 @@ fun CustomHeadersDialog(
                     }
                     OutlinedButton(
                         onClick = onDismiss,
-                        modifier = Modifier.focusRequester(doneFocus)
+                        modifier = Modifier
+                            .focusRequester(doneFocus)
+                            .onTouchClick(onClick = onDismiss)
                     ) {
                         Text(stringResource(R.string.done))
                     }

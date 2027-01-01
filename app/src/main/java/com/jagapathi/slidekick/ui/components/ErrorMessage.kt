@@ -40,7 +40,12 @@ fun ErrorMessage(
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onAction, modifier = Modifier.focusRequester(focusRequester)) {
+        Button(
+            onClick = onAction,
+            modifier = Modifier
+                .focusRequester(focusRequester)
+                .onTouchClick(onClick = onAction)
+        ) {
             Text(actionLabel)
         }
     }

@@ -98,7 +98,9 @@ import com.jagapathi.slidekick.ui.components.TvBringIntoViewSpec
 import com.jagapathi.slidekick.ui.components.TvTextField
 import com.jagapathi.slidekick.ui.components.asString
 import com.jagapathi.slidekick.ui.components.columnFocus
+import com.jagapathi.slidekick.ui.components.isCompactWidth
 import com.jagapathi.slidekick.ui.components.itemCount
+import com.jagapathi.slidekick.ui.components.onTouchClick
 import com.jagapathi.slidekick.ui.components.requestFocusWithRetry
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
 import com.jagapathi.slidekick.ui.timeline.AssetResultGrid
@@ -319,14 +321,16 @@ private fun SearchBarRow(
     onClear: () -> Unit,
     onVoiceClick: () -> Unit
 ) {
+    val isCompact = isCompactWidth()
+    val horizontalPadding = if (isCompact) 16.dp else SearchDefaults.HorizontalPadding
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                start = SearchDefaults.HorizontalPadding,
-                end = SearchDefaults.HorizontalPadding,
+                start = horizontalPadding,
+                end = horizontalPadding,
                 top = 8.dp,
                 bottom = 12.dp
             )
@@ -335,7 +339,9 @@ private fun SearchBarRow(
         if (voiceAvailable) {
             IconButton(
                 onClick = onVoiceClick,
-                modifier = Modifier.clip(CircleShape),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .onTouchClick(onClick = onVoiceClick),
                 colors = IconButtonDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -367,20 +373,46 @@ private fun SearchBarRow(
                 .focusRequester(searchFieldFocusRequester)
         )
 
-        Button(onClick = onSubmit) {
-            Icon(
-                painter = painterResource(R.drawable.ic_search),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(stringResource(R.string.search_action))
+        if (isCompact) {
+            IconButton(
+                onClick = onSubmit,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .onTouchClick(onClick = onSubmit),
+                colors = IconButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    focusedContainerColor = MaterialTheme.colorScheme.onSurface,
+                    focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface
+                )
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_search),
+                    contentDescription = stringResource(R.string.search_action),
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        } else {
+            Button(
+                onClick = onSubmit,
+                modifier = Modifier.onTouchClick(onClick = onSubmit)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_search),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.search_action))
+            }
         }
 
         if (query.isNotEmpty() || hasActiveSearch) {
             IconButton(
                 onClick = onClear,
-                modifier = Modifier.clip(CircleShape),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .onTouchClick(onClick = onClear),
                 colors = IconButtonDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -431,11 +463,12 @@ private fun SearchResultsContent(
             )
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
+                val resultsPadding = if (isCompactWidth()) 16.dp else SearchDefaults.HorizontalPadding
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = SearchDefaults.HorizontalPadding, vertical = 4.dp)
+                        .padding(horizontal = resultsPadding, vertical = 4.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.search_results_title, state.query),
@@ -491,19 +524,23 @@ private fun PlacesSection(
     onPlaceFocused: () -> Unit,
     onPlaceClick: (PlaceUi) -> Unit
 ) {
+    val isCompact = isCompactWidth()
+    val placeColumns = if (isCompact) 2 else SearchDefaults.PlaceColumns
+    val horizontalPadding = if (isCompact) 16.dp else SearchDefaults.HorizontalPadding
+    val cardSpacing = if (isCompact) 14.dp else SearchDefaults.CardSpacing
     val cacheWindow = remember { LazyLayoutCacheWindow(ahead = 280.dp, behind = 140.dp) }
     val gridState = rememberLazyGridState()
     val currentOnPlaceFocused by rememberUpdatedState(onPlaceFocused)
-    val rows by rememberUpdatedState(remember(places) { placeRows(places, SearchDefaults.PlaceColumns) })
+    val rows by rememberUpdatedState(remember(places, placeColumns) { placeRows(places, placeColumns) })
     val columnFocus = remember { ColumnFocus(isScrolling = { gridState.isScrollInProgress }) { rows } }
     val density = LocalDensity.current
     val windowWidthPx = LocalWindowInfo.current.containerSize.width
-    val coverSize = remember(windowWidthPx, density) {
+    val coverSize = remember(windowWidthPx, density, horizontalPadding, cardSpacing, placeColumns) {
         val available = with(density) {
-            windowWidthPx - SearchDefaults.HorizontalPadding.roundToPx() * 2 -
-                SearchDefaults.CardSpacing.roundToPx() * (SearchDefaults.PlaceColumns - 1)
+            windowWidthPx - horizontalPadding.roundToPx() * 2 -
+                cardSpacing.roundToPx() * (placeColumns - 1)
         }
-        val px = (available / SearchDefaults.PlaceColumns).coerceAtLeast(1)
+        val px = (available / placeColumns).coerceAtLeast(1)
         CoilSize(px, px)
     }
     val cardShape = ClickableSurfaceDefaults.shape(SearchDefaults.CardShape)
@@ -536,25 +573,25 @@ private fun PlacesSection(
             text = stringResource(R.string.places_title),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(
-                start = SearchDefaults.HorizontalPadding,
-                end = SearchDefaults.HorizontalPadding,
+                start = horizontalPadding,
+                end = horizontalPadding,
                 top = 4.dp,
                 bottom = 12.dp
             )
         )
         CompositionLocalProvider(LocalBringIntoViewSpec provides TvBringIntoViewSpec) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(SearchDefaults.PlaceColumns),
+                columns = GridCells.Fixed(placeColumns),
                 state = gridState,
                 cacheWindow = cacheWindow,
                 contentPadding = PaddingValues(
-                    start = SearchDefaults.HorizontalPadding,
-                    end = SearchDefaults.HorizontalPadding,
+                    start = horizontalPadding,
+                    end = horizontalPadding,
                     top = 4.dp,
-                    bottom = SearchDefaults.HorizontalPadding
+                    bottom = horizontalPadding
                 ),
-                horizontalArrangement = Arrangement.spacedBy(SearchDefaults.CardSpacing),
-                verticalArrangement = Arrangement.spacedBy(SearchDefaults.CardSpacing),
+                horizontalArrangement = Arrangement.spacedBy(cardSpacing),
+                verticalArrangement = Arrangement.spacedBy(cardSpacing),
                 modifier = Modifier
                     .fillMaxSize()
                     .focusRestorer()
@@ -616,6 +653,7 @@ private fun PlaceCard(
                 .aspectRatio(1f)
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .columnFocus(place.id, columnFocus)
+                .onTouchClick(onClick = onClick)
         ) {
             val context = LocalPlatformContext.current
             val placeholder = rememberThumbHashPlaceholder(place.coverThumbhash)

@@ -15,15 +15,22 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -53,9 +60,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -96,6 +105,8 @@ import com.jagapathi.slidekick.data.ViewerPreferences
 import com.jagapathi.slidekick.model.ImmichAssetDetailDto
 import com.jagapathi.slidekick.network.toUserMessage
 import com.jagapathi.slidekick.ui.components.UiText
+import com.jagapathi.slidekick.ui.components.isCompactWidth
+import com.jagapathi.slidekick.ui.components.isTouchInputMode
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -525,11 +536,84 @@ internal fun AssetViewer(
                 isPlayingLivePhoto
         )
 
+        val isCompact = isCompactWidth()
+        val isTouchMode = isTouchInputMode()
+        val swipeThresholdPx = with(LocalDensity.current) { SwipeThreshold.toPx() }
+        val currentIsInfoOpen by rememberUpdatedState(isInfoOpen)
+        val currentIsStackStripOpen by rememberUpdatedState(isStackStripOpen)
+        val currentIsSlideshowActive by rememberUpdatedState(isSlideshowActive)
+        val currentIsVideo by rememberUpdatedState(isVideo)
+        val currentImageFailed by rememberUpdatedState(imageFailed)
+        val currentShowDetails by rememberUpdatedState(showDetails)
+        val currentPrevious by rememberUpdatedState(previous)
+        val currentNext by rememberUpdatedState(next)
+        val currentStepPrevious by rememberUpdatedState { stepSlideshow(forward = false, manual = true) }
+        val currentStepNext by rememberUpdatedState { stepSlideshow(forward = true, manual = true) }
+        val currentShowPosition by rememberUpdatedState { target: AssetPosition ->
+            focusControls = false
+            show(target)
+        }
+
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                .pointerInput(Unit) {
+                    detectTapGestures {
+                        when {
+                            currentIsInfoOpen -> {
+                                isInfoOpen = false
+                                focusRequester.tryRequestFocus()
+                            }
+                            currentIsStackStripOpen -> {
+                                isStackStripOpen = false
+                                focusRequester.tryRequestFocus()
+                            }
+                            !currentIsVideo && currentImageFailed -> {
+                                imageFailed = false
+                                fallbackToPreview = false
+                                imageReloadKey++
+                                detailsShownAt++
+                            }
+                            currentShowDetails -> showDetails = false
+                            else -> detailsShownAt++
+                        }
+                    }
+                }
+                .pointerInput(swipeThresholdPx) {
+                    var totalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDrag = 0f },
+                        onHorizontalDrag = { _, dragAmount ->
+                            if (!currentIsInfoOpen && !currentIsStackStripOpen) {
+                                totalDrag += dragAmount
+                            }
+                        },
+                        onDragCancel = { totalDrag = 0f },
+                        onDragEnd = {
+                            if (currentIsInfoOpen || currentIsStackStripOpen) {
+                                totalDrag = 0f
+                                return@detectHorizontalDragGestures
+                            }
+                            when {
+                                totalDrag <= -swipeThresholdPx -> if (currentIsSlideshowActive) {
+                                    focusControls = false
+                                    currentStepNext()
+                                } else {
+                                    currentNext?.let(currentShowPosition)
+                                }
+                                totalDrag >= swipeThresholdPx -> if (currentIsSlideshowActive) {
+                                    focusControls = false
+                                    currentStepPrevious()
+                                } else {
+                                    currentPrevious?.let(currentShowPosition)
+                                }
+                            }
+                            totalDrag = 0f
+                        }
+                    )
+                }
                 .focusRequester(focusRequester)
                 .onPreviewKeyEvent { event ->
                     // Keep controls up while navigating them, except when Back is dismissing them.
@@ -768,7 +852,11 @@ internal fun AssetViewer(
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(horizontal = 48.dp, vertical = 28.dp)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Start))
+                    .padding(
+                        horizontal = if (isCompact) 16.dp else 48.dp,
+                        vertical = if (isCompact) 12.dp else 28.dp
+                    )
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -793,6 +881,26 @@ internal fun AssetViewer(
                         color = badgeColor
                     )
                 }
+            }
+
+            // Touch close button when controls are visible on mobile/tablet touch devices.
+            AnimatedVisibility(
+                visible = isTouchMode && showDetails && displayAsset != null && !isInfoOpen,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End))
+                    .padding(
+                        horizontal = if (isCompact) 16.dp else 48.dp,
+                        vertical = if (isCompact) 12.dp else 28.dp
+                    )
+            ) {
+                ControlButton(
+                    icon = R.drawable.ic_close,
+                    label = R.string.close,
+                    onClick = { onDismiss(position) }
+                )
             }
 
             // Ambient slideshow clock & caption overlay while HUD is hidden.
@@ -1078,12 +1186,17 @@ private fun SlideshowAmbientOverlay(
     showClock: Boolean,
     showCaption: Boolean
 ) {
+    val isCompact = isCompactWidth()
     val place = listOfNotNull(asset.city, asset.country).joinToString(", ")
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(DetailsScrim)
-            .padding(horizontal = 48.dp, vertical = 32.dp)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .padding(
+                horizontal = if (isCompact) 16.dp else 48.dp,
+                vertical = if (isCompact) 16.dp else 32.dp
+            )
     ) {
         if (showClock) {
             AmbientClockText(
@@ -1288,6 +1401,7 @@ private fun AssetDetails(
     statusBanner: String? = null,
     content: @Composable () -> Unit = {}
 ) {
+    val isCompact = isCompactWidth()
     val locale = LocalConfiguration.current.locales[0]
     val numberFormat = remember(locale) { NumberFormat.getIntegerInstance(locale) }
     val place = listOfNotNull(asset.city, asset.country).joinToString(", ")
@@ -1296,7 +1410,11 @@ private fun AssetDetails(
         modifier = Modifier
             .fillMaxWidth()
             .background(DetailsScrim)
-            .padding(horizontal = 48.dp, vertical = 32.dp)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .padding(
+                horizontal = if (isCompact) 16.dp else 48.dp,
+                vertical = if (isCompact) 16.dp else 32.dp
+            )
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(modifier = Modifier.weight(1f)) {
@@ -1334,6 +1452,7 @@ private fun AssetDetails(
 }
 
 private val DetailsScrim = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)))
+private val SwipeThreshold = 48.dp
 private const val DetailsVisibleMillis = 4000L
 private const val SeekRepeatMillis = 250L
 private const val VideoSurfaceReadyFallbackMillis = 300L

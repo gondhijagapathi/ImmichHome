@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -29,8 +30,12 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.tv.material3.*
 import com.jagapathi.slidekick.R
+import com.jagapathi.slidekick.ui.components.CompactWidthBreakpoint
+import com.jagapathi.slidekick.ui.components.ExpandedWidthBreakpoint
 import com.jagapathi.slidekick.ui.components.ProfileAvatar
+import com.jagapathi.slidekick.ui.components.onTouchClick
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
+import com.jagapathi.slidekick.ui.components.windowWidthDp
 import java.io.File
 
 enum class MainNavItem(@StringRes val titleRes: Int, @DrawableRes val iconRes: Int) {
@@ -100,44 +105,129 @@ fun TopNavigationBar(
         )
     }
 
+    val widthDp = windowWidthDp()
+    val isCompact = widthDp < CompactWidthBreakpoint
+    val isExpanded = widthDp >= ExpandedWidthBreakpoint
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .background(backgroundBrush)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    top = TopBarDefaults.VerticalPadding,
-                    bottom = TopBarDefaults.VerticalPadding,
-                    start = TopBarDefaults.HorizontalPadding,
-                    end = TopBarDefaults.HorizontalPadding
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            NavigationTabs(
-                selectedItem = selectedItem,
-                onItemSelected = onItemSelected,
-                tabFocusRequesters = tabFocusRequesters
-            )
+        when {
+            isExpanded -> Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        top = TopBarDefaults.VerticalPadding,
+                        bottom = TopBarDefaults.VerticalPadding,
+                        start = TopBarDefaults.HorizontalPadding,
+                        end = TopBarDefaults.HorizontalPadding
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                NavigationTabs(
+                    selectedItem = selectedItem,
+                    onItemSelected = onItemSelected,
+                    tabFocusRequesters = tabFocusRequesters,
+                    compact = false
+                )
 
-            UtilityActions(
-                onRefreshClick = onRefreshClick,
-                isRefreshing = isRefreshing,
-                onSettingsClick = onSettingsClick,
-                onSwitchProfileClick = onSwitchProfileClick,
-                onAddProfileClick = onAddProfileClick,
-                onSignOutClick = onSignOutClick,
-                showSwitchProfile = showSwitchProfile,
-                profileId = profileId,
-                profileName = profileName,
-                profileEmail = profileEmail,
-                profileAvatarFile = profileAvatarFile,
-                profileAvatarVersion = profileAvatarVersion,
-                profilePictureUrl = profilePictureUrl
-            )
+                UtilityActions(
+                    onRefreshClick = onRefreshClick,
+                    isRefreshing = isRefreshing,
+                    onSettingsClick = onSettingsClick,
+                    onSwitchProfileClick = onSwitchProfileClick,
+                    onAddProfileClick = onAddProfileClick,
+                    onSignOutClick = onSignOutClick,
+                    showSwitchProfile = showSwitchProfile,
+                    profileId = profileId,
+                    profileName = profileName,
+                    profileEmail = profileEmail,
+                    profileAvatarFile = profileAvatarFile,
+                    profileAvatarVersion = profileAvatarVersion,
+                    profilePictureUrl = profilePictureUrl
+                )
+            }
+            isCompact -> Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_launcher_foreground),
+                            contentDescription = null,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1
+                        )
+                    }
+                    UtilityActions(
+                        onRefreshClick = onRefreshClick,
+                        isRefreshing = isRefreshing,
+                        onSettingsClick = onSettingsClick,
+                        onSwitchProfileClick = onSwitchProfileClick,
+                        onAddProfileClick = onAddProfileClick,
+                        onSignOutClick = onSignOutClick,
+                        showSwitchProfile = showSwitchProfile,
+                        profileId = profileId,
+                        profileName = profileName,
+                        profileEmail = profileEmail,
+                        profileAvatarFile = profileAvatarFile,
+                        profileAvatarVersion = profileAvatarVersion,
+                        profilePictureUrl = profilePictureUrl
+                    )
+                }
+                NavigationTabs(
+                    selectedItem = selectedItem,
+                    onItemSelected = onItemSelected,
+                    tabFocusRequesters = tabFocusRequesters,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            else -> Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                NavigationTabs(
+                    selectedItem = selectedItem,
+                    onItemSelected = onItemSelected,
+                    tabFocusRequesters = tabFocusRequesters,
+                    compact = true,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                UtilityActions(
+                    onRefreshClick = onRefreshClick,
+                    isRefreshing = isRefreshing,
+                    onSettingsClick = onSettingsClick,
+                    onSwitchProfileClick = onSwitchProfileClick,
+                    onAddProfileClick = onAddProfileClick,
+                    onSignOutClick = onSignOutClick,
+                    showSwitchProfile = showSwitchProfile,
+                    profileId = profileId,
+                    profileName = profileName,
+                    profileEmail = profileEmail,
+                    profileAvatarFile = profileAvatarFile,
+                    profileAvatarVersion = profileAvatarVersion,
+                    profilePictureUrl = profilePictureUrl
+                )
+            }
         }
     }
 }
@@ -148,6 +238,7 @@ private fun NavigationTabs(
     selectedItem: MainNavItem,
     onItemSelected: (MainNavItem) -> Unit,
     tabFocusRequesters: Map<MainNavItem, FocusRequester>,
+    compact: Boolean,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -160,7 +251,7 @@ private fun NavigationTabs(
         TabRow(
             selectedTabIndex = selectedItem.ordinal,
             modifier = Modifier.padding(
-                horizontal = TopBarDefaults.ContainerPaddingHorizontal,
+                horizontal = if (compact) 4.dp else TopBarDefaults.ContainerPaddingHorizontal,
                 vertical = TopBarDefaults.ContainerPaddingVertical
             ),
             indicator = { tabPositions, doesTabRowHaveFocus ->
@@ -169,7 +260,7 @@ private fun NavigationTabs(
                     doesTabRowHaveFocus = doesTabRowHaveFocus
                 )
             },
-            separator = { Spacer(modifier = Modifier.width(TopBarDefaults.TabItemSpacing)) }
+            separator = { Spacer(modifier = Modifier.width(if (compact) 4.dp else TopBarDefaults.TabItemSpacing)) }
         ) {
             MainNavItem.entries.forEach { item ->
                 val isSelected = selectedItem == item
@@ -178,9 +269,11 @@ private fun NavigationTabs(
                     onFocus = { onItemSelected(item) },
                     onClick = { onItemSelected(item) },
                     colors = TabDefaults.pillIndicatorTabColors(),
-                    modifier = Modifier.focusRequester(tabFocusRequesters.getValue(item))
+                    modifier = Modifier
+                        .focusRequester(tabFocusRequesters.getValue(item))
+                        .onTouchClick { onItemSelected(item) }
                 ) {
-                    TabContent(item = item)
+                    TabContent(item = item, compact = compact)
                 }
             }
         }
@@ -188,10 +281,10 @@ private fun NavigationTabs(
 }
 
 @Composable
-private fun TabContent(item: MainNavItem) {
+private fun TabContent(item: MainNavItem, compact: Boolean) {
     Row(
         modifier = Modifier.padding(
-            horizontal = TopBarDefaults.TabContentPaddingHorizontal,
+            horizontal = if (compact) 12.dp else TopBarDefaults.TabContentPaddingHorizontal,
             vertical = TopBarDefaults.TabContentPaddingVertical
         ),
         verticalAlignment = Alignment.CenterVertically
@@ -201,7 +294,7 @@ private fun TabContent(item: MainNavItem) {
             contentDescription = null,
             modifier = Modifier.size(TopBarDefaults.IconSize)
         )
-        Spacer(modifier = Modifier.width(TopBarDefaults.TabItemSpacing))
+        Spacer(modifier = Modifier.width(if (compact) 6.dp else TopBarDefaults.TabItemSpacing))
         Text(
             text = stringResource(item.titleRes),
             style = MaterialTheme.typography.labelLarge,
@@ -249,7 +342,9 @@ private fun UtilityActions(
             IconButton(
                 // Keep the button enabled while refreshing so TV focus stays stable on it.
                 onClick = { if (!isRefreshing) onRefreshClick() },
-                modifier = Modifier.clip(CircleShape),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .onTouchClick { if (!isRefreshing) onRefreshClick() },
                 colors = IconButtonDefaults.colors(
                     containerColor = Color.Transparent,
                     focusedContainerColor = MaterialTheme.colorScheme.onSurface,
@@ -282,7 +377,9 @@ private fun UtilityActions(
 
             IconButton(
                 onClick = onSettingsClick,
-                modifier = Modifier.clip(CircleShape),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .onTouchClick(onClick = onSettingsClick),
                 colors = IconButtonDefaults.colors(
                     containerColor = Color.Transparent,
                     focusedContainerColor = MaterialTheme.colorScheme.onSurface,
@@ -299,7 +396,9 @@ private fun UtilityActions(
             Box {
                 IconButton(
                     onClick = { showProfileMenu = true },
-                    modifier = Modifier.clip(CircleShape),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .onTouchClick { showProfileMenu = true },
                     colors = IconButtonDefaults.colors(
                         containerColor = Color.Transparent,
                         focusedContainerColor = MaterialTheme.colorScheme.onSurface,
@@ -415,6 +514,7 @@ private fun ProfileMenuItem(
         modifier = modifier
             .padding(horizontal = 8.dp, vertical = 2.dp)
             .fillMaxWidth()
+            .onTouchClick(onClick = onClick)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

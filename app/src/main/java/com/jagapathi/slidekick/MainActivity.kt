@@ -9,12 +9,19 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.rememberNavController
@@ -30,6 +37,7 @@ import com.jagapathi.slidekick.ui.navigation.Profiles
 import com.jagapathi.slidekick.ui.navigation.Settings
 import com.jagapathi.slidekick.ui.settings.SettingsCategory
 import com.jagapathi.slidekick.ui.theme.SlidekickTheme
+import com.jagapathi.slidekick.ui.theme.isDarkTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import javax.inject.Inject
@@ -92,6 +100,14 @@ class MainActivity : ComponentActivity() {
                 initialDestinationFor(repository.settings.value ?: AppSettings())
             }
 
+            val isDark = theme.isDarkTheme()
+            val view = LocalView.current
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+            }
+
             SlidekickTheme(appTheme = theme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     // The opaque Surface now covers the whole window; drop the theme's window
@@ -147,16 +163,24 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    NavGraph(
-                        navController = navController,
-                        startDestination = startDestination,
-                        activeProfile = { repository.activeProfile.value },
-                        consumeOpenScreensaverSettings = {
-                            val pending = openScreensaverSettings.value
-                            if (pending) openScreensaverSettings.value = false
-                            pending
-                        }
-                    )
+                    // Keep interactive UI clear of status/navigation bars, cutouts, and IME on
+                    // mobile devices (no-op on Android TV where safeDrawing insets are zero).
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                    ) {
+                        NavGraph(
+                            navController = navController,
+                            startDestination = startDestination,
+                            activeProfile = { repository.activeProfile.value },
+                            consumeOpenScreensaverSettings = {
+                                val pending = openScreensaverSettings.value
+                                if (pending) openScreensaverSettings.value = false
+                                pending
+                            }
+                        )
+                    }
                 }
             }
         }

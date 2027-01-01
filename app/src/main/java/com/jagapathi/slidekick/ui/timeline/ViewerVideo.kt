@@ -5,6 +5,9 @@ import androidx.annotation.OptIn
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -32,6 +36,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
@@ -55,6 +60,7 @@ import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.jagapathi.slidekick.R
+import com.jagapathi.slidekick.ui.components.onTouchClick
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
 import com.jagapathi.slidekick.ui.video.VideoSurfaceView
 import kotlin.time.Duration
@@ -189,7 +195,10 @@ internal fun VideoControls(
             ProgressBar(player, durationMs = time.durationMs, modifier = Modifier.weight(1f))
             TimeLabel(duration?.let(::formatDuration).orEmpty())
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
             val (playIcon, playLabel) = when {
                 isEnded -> R.drawable.ic_replay to R.string.play_again
                 playPause.showPlay -> R.drawable.ic_play_arrow to R.string.play
@@ -274,10 +283,30 @@ private fun ProgressBar(player: Player, durationMs: Long, modifier: Modifier = M
     val tickCount = minOf(widthPx, maxTicksAt60Hz)
     val progress = rememberProgressStateWithTickCount(player, totalTickCount = tickCount)
 
+    val currentDurationMs by rememberUpdatedState(durationMs)
     Canvas(
         modifier = modifier
-            .height(12.dp)
+            .height(24.dp)
             .onSizeChanged { widthPx = it.width }
+            .pointerInput(player) {
+                detectTapGestures { offset ->
+                    val total = currentDurationMs
+                    if (size.width > 0 && total > 0L && total != C.TIME_UNSET) {
+                        val fraction = (offset.x / size.width).coerceIn(0f, 1f)
+                        player.seekTo((fraction * total).toLong())
+                    }
+                }
+            }
+            .pointerInput(player) {
+                detectHorizontalDragGestures { change, _ ->
+                    val total = currentDurationMs
+                    if (size.width > 0 && total > 0L && total != C.TIME_UNSET) {
+                        change.consume()
+                        val fraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                        player.seekTo((fraction * total).toLong())
+                    }
+                }
+            }
     ) {
         val trackHeight = 4.dp.toPx()
         val top = (size.height - trackHeight) / 2
@@ -293,7 +322,7 @@ private fun ProgressBar(player: Player, durationMs: Long, modifier: Modifier = M
         bar(progress.currentPositionProgress, Color.White)
         drawCircle(
             color = Color.White,
-            radius = size.height / 2,
+            radius = 6.dp.toPx(),
             center = Offset(size.width * progress.currentPositionProgress.coerceIn(0f, 1f), size.height / 2)
         )
     }
@@ -321,7 +350,7 @@ internal fun ControlButton(
             disabledContainerColor = Color.White.copy(alpha = 0.05f),
             disabledContentColor = Color.White.copy(alpha = 0.35f)
         ),
-        modifier = modifier
+        modifier = modifier.onTouchClick(enabled = enabled, onClick = onClick)
     ) {
         Icon(painter = painterResource(icon), contentDescription = stringResource(label))
     }

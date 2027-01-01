@@ -55,6 +55,7 @@ import coil3.size.Scale
 import coil3.size.Size as CoilSize
 import com.jagapathi.slidekick.R
 import com.jagapathi.slidekick.ui.components.itemCount
+import com.jagapathi.slidekick.ui.components.onTouchClick
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -192,6 +193,7 @@ private fun MemoryCard(
             .height(MemoryCardHeight)
             .zIndex(if (isFocused) 1f else 0f)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onTouchClick(onClick = onClick)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             val context = LocalPlatformContext.current

@@ -22,6 +22,7 @@ import androidx.tv.material3.Text
 import com.jagapathi.slidekick.R
 import com.jagapathi.slidekick.ui.components.ErrorMessage
 import com.jagapathi.slidekick.ui.components.asString
+import com.jagapathi.slidekick.ui.components.isCompactWidth
 import com.jagapathi.slidekick.ui.components.itemCount
 import com.jagapathi.slidekick.ui.timeline.PhotoTimeline
 
@@ -69,10 +70,17 @@ fun AlbumScreen(
 
 @Composable
 private fun AlbumHeader(album: AlbumUi) {
+    val isCompact = isCompactWidth()
+    val horizontalPadding = if (isCompact) 16.dp else 48.dp
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 48.dp, end = 48.dp, top = 24.dp, bottom = 4.dp)
+            .padding(
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = if (isCompact) 12.dp else 24.dp,
+                bottom = 4.dp
+            )
     ) {
         Text(
             text = album.name,

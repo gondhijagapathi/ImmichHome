@@ -1,5 +1,7 @@
 package com.jagapathi.slidekick.ui.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -30,13 +32,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 /**
- * A text field that can be focused with the D-pad without popping up the on-screen keyboard,
- * which would otherwise cover half the screen every time focus passes through. Pressing OK
- * starts editing, or reopens the keyboard if it was closed; dismissing the keyboard with Back,
- * pressing the keyboard's Next/Done/Search action, or moving focus away stops editing.
+ * On touch devices, tapping focuses and opens the soft keyboard immediately without requiring a
+ * remote confirm key. On TV/D-pad devices, focusing with the D-pad leaves the field read-only until
+ * OK/Enter is pressed so the on-screen keyboard doesn't cover half the screen while navigating.
  *
- * Up and Down always move focus out of the field (hiding the keyboard), and Left/Right do the
- * same while not editing, so remotes never get trapped inside the text box.
+ * Up and Down always move focus out of the field (hiding the keyboard) in non-touch mode, and
+ * Left/Right do the same while not editing, so remotes never get trapped inside the text box.
  */
 @Composable
 fun TvTextField(
@@ -58,11 +59,23 @@ fun TvTextField(
     // Values emitted by user input that haven't echoed back through `value` yet; prevents
     // 1-frame-stale recompositions from overwriting rapid keystrokes or jumping the cursor.
     val pendingEmittedValues = remember { ArrayDeque<String>() }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isTouchMode = isTouchInputMode()
     var isEditing by remember { mutableStateOf(false) }
     var sawImeVisible by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+    LaunchedEffect(interactionSource, enabled) {
+        if (!enabled) return@LaunchedEffect
+        interactionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Press) {
+                isEditing = true
+                keyboardController?.show()
+            }
+        }
+    }
 
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }.collect { text ->
@@ -89,10 +102,10 @@ fun TvTextField(
     LaunchedEffect(enabled) {
         if (!enabled) isEditing = false
     }
-    LaunchedEffect(isEditing) {
+    LaunchedEffect(isEditing, isTouchMode) {
         if (isEditing) {
             sawImeVisible = false
-            keyboardController?.show()
+            if (!isTouchMode) keyboardController?.show()
         } else {
             sawImeVisible = false
         }
@@ -111,7 +124,8 @@ fun TvTextField(
     OutlinedTextField(
         state = textFieldState,
         enabled = enabled,
-        readOnly = !isEditing,
+        readOnly = !isEditing && !isTouchMode,
+        interactionSource = interactionSource,
         label = { androidx.compose.material3.Text(label) },
         placeholder = placeholder?.let { { androidx.compose.material3.Text(it) } },
         modifier = modifier
@@ -123,6 +137,7 @@ fun TvTextField(
                 }
             }
             .onPreviewKeyEvent { event ->
+                if (isTouchMode) return@onPreviewKeyEvent false
                 val isConfirm = event.key == Key.DirectionCenter || event.key == Key.Enter ||
                     event.key == Key.NumPadEnter
                 val moveDirection = when (event.key) {

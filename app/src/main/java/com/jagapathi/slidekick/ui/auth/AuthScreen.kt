@@ -74,6 +74,8 @@ import com.jagapathi.slidekick.ui.components.CustomHeadersDialog
 import com.jagapathi.slidekick.ui.components.QrCodeBox
 import com.jagapathi.slidekick.ui.components.TvTextField
 import com.jagapathi.slidekick.ui.components.asString
+import com.jagapathi.slidekick.ui.components.isCompactWidth
+import com.jagapathi.slidekick.ui.components.onTouchClick
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
 import kotlinx.coroutines.delay
 
@@ -236,12 +238,16 @@ fun AuthScreen(
     }
 
     val showPublicHttpWarning = remember(serverUrl) { isCleartextPublicUrl(serverUrl) }
+    val isCompact = isCompactWidth()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 48.dp, vertical = 28.dp),
+            .padding(
+                horizontal = if (isCompact) 20.dp else 48.dp,
+                vertical = if (isCompact) 16.dp else 28.dp
+            ),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -282,51 +288,102 @@ fun AuthScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             // Quick TV sign-in helpers: QR phone pairing & optional reverse-proxy HTTP headers.
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OutlinedButton(
-                    onClick = openPhonePairing,
-                    enabled = !isLoading,
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(phonePairingFocusRequester)
+            val customHeadersLabel = if (customHeaders.isEmpty()) {
+                stringResource(R.string.auth_custom_headers)
+            } else {
+                stringResource(R.string.auth_custom_headers_count, customHeaders.size)
+            }
+            if (isCompact) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_qr_code),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.auth_pair_from_phone),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    OutlinedButton(
+                        onClick = openPhonePairing,
+                        enabled = !isLoading,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(phonePairingFocusRequester)
+                            .onTouchClick(enabled = !isLoading, onClick = openPhonePairing)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_qr_code),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.auth_pair_from_phone),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showHeadersDialog = true },
+                        enabled = !isLoading,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(customHeadersFocusRequester)
+                            .onTouchClick(enabled = !isLoading) { showHeadersDialog = true }
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_tune),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = customHeadersLabel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-                OutlinedButton(
-                    onClick = { showHeadersDialog = true },
-                    enabled = !isLoading,
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(customHeadersFocusRequester)
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_tune),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (customHeaders.isEmpty()) {
-                            stringResource(R.string.auth_custom_headers)
-                        } else {
-                            stringResource(R.string.auth_custom_headers_count, customHeaders.size)
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    OutlinedButton(
+                        onClick = openPhonePairing,
+                        enabled = !isLoading,
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(phonePairingFocusRequester)
+                            .onTouchClick(enabled = !isLoading, onClick = openPhonePairing)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_qr_code),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.auth_pair_from_phone),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showHeadersDialog = true },
+                        enabled = !isLoading,
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(customHeadersFocusRequester)
+                            .onTouchClick(enabled = !isLoading) { showHeadersDialog = true }
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_tune),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = customHeadersLabel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
@@ -461,7 +518,10 @@ fun AuthScreen(
                 )
                 if (showLocalNetworkSettingsAction) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(onClick = openAppSettings) {
+                    OutlinedButton(
+                        onClick = openAppSettings,
+                        modifier = Modifier.onTouchClick(onClick = openAppSettings)
+                    ) {
                         Text(stringResource(R.string.auth_open_app_settings))
                     }
                 }
@@ -471,7 +531,9 @@ fun AuthScreen(
 
             Button(
                 onClick = submitLogin,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onTouchClick(enabled = !isLoading, onClick = submitLogin),
                 enabled = !isLoading
             ) {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -537,7 +599,7 @@ private fun AuthModeOption(
             focusedContentColor = MaterialTheme.colorScheme.inverseOnSurface
         ),
         shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.small),
-        modifier = modifier
+        modifier = modifier.onTouchClick(enabled = enabled, onClick = onClick)
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -572,6 +634,7 @@ private fun PhonePairingDialog(
         }
     }
 
+    val isCompact = isCompactWidth()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -579,11 +642,21 @@ private fun PhonePairingDialog(
         Surface(
             shape = RoundedCornerShape(16.dp),
             colors = SurfaceDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier
-                .widthIn(min = 520.dp, max = 720.dp)
-                .padding(24.dp)
+            modifier = if (isCompact) {
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            } else {
+                Modifier
+                    .widthIn(min = 520.dp, max = 720.dp)
+                    .padding(24.dp)
+            }
         ) {
-            Column(modifier = Modifier.padding(28.dp)) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(if (isCompact) 20.dp else 28.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.pairing_title),
                     style = MaterialTheme.typography.headlineSmall
@@ -608,17 +681,10 @@ private fun PhonePairingDialog(
                             }
                         }
                         val remainingSeconds = (remainingMillis + 999L) / 1_000L
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(24.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            QrCodeBox(
-                                content = info.qrUrl,
-                                contentDescription = stringResource(R.string.pairing_qr_content_description),
-                                modifier = Modifier.size(200.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
+                        val mins = remainingSeconds / 60
+                        val secs = remainingSeconds % 60
+                        val details: @Composable (Modifier) -> Unit = { detailsModifier ->
+                            Column(modifier = detailsModifier) {
                                 Text(
                                     text = stringResource(R.string.pairing_subtitle),
                                     style = MaterialTheme.typography.bodyMedium,
@@ -630,8 +696,6 @@ private fun PhonePairingDialog(
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                val mins = remainingSeconds / 60
-                                val secs = remainingSeconds % 60
                                 Text(
                                     text = stringResource(R.string.pairing_expires_in, "%d:%02d".format(mins, secs)),
                                     style = MaterialTheme.typography.labelMedium,
@@ -649,6 +713,33 @@ private fun PhonePairingDialog(
                                         )
                                         .padding(10.dp)
                                 )
+                            }
+                        }
+                        if (isCompact) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                QrCodeBox(
+                                    content = info.qrUrl,
+                                    contentDescription = stringResource(R.string.pairing_qr_content_description),
+                                    modifier = Modifier.size(180.dp)
+                                )
+                                details(Modifier.fillMaxWidth())
+                            }
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                QrCodeBox(
+                                    content = info.qrUrl,
+                                    contentDescription = stringResource(R.string.pairing_qr_content_description),
+                                    modifier = Modifier.size(200.dp)
+                                )
+                                details(Modifier.weight(1f))
                             }
                         }
                     }
@@ -681,14 +772,19 @@ private fun PhonePairingDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (state is PairingUiState.Error) {
-                        OutlinedButton(onClick = onRetry) {
+                        OutlinedButton(
+                            onClick = onRetry,
+                            modifier = Modifier.onTouchClick(onClick = onRetry)
+                        ) {
                             Text(stringResource(R.string.retry))
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                     }
                     Button(
                         onClick = onDismiss,
-                        modifier = Modifier.focusRequester(closeFocus)
+                        modifier = Modifier
+                            .focusRequester(closeFocus)
+                            .onTouchClick(onClick = onDismiss)
                     ) {
                         Text(stringResource(R.string.cancel))
                     }

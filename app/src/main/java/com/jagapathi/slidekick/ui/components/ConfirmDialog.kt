@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -51,7 +52,11 @@ fun ConfirmDialog(
 
     Dialog(
         onDismissRequest = { if (!isBusy) onDismiss() },
-        properties = DialogProperties(dismissOnBackPress = !isBusy, dismissOnClickOutside = !isBusy)
+        properties = DialogProperties(
+            dismissOnBackPress = !isBusy,
+            dismissOnClickOutside = !isBusy,
+            usePlatformDefaultWidth = false
+        )
     ) {
         LaunchedEffect(Unit) {
             cancelFocusRequester.tryRequestFocus()
@@ -59,7 +64,9 @@ fun ConfirmDialog(
 
         Surface(
             modifier = Modifier
-                .width(440.dp)
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
                 .wrapContentHeight(),
             shape = MaterialTheme.shapes.extraLarge,
             colors = SurfaceDefaults.colors(
@@ -89,12 +96,18 @@ fun ConfirmDialog(
                     OutlinedButton(
                         onClick = onDismiss,
                         enabled = !isBusy,
-                        modifier = Modifier.focusRequester(cancelFocusRequester)
+                        modifier = Modifier
+                            .focusRequester(cancelFocusRequester)
+                            .onTouchClick(enabled = !isBusy, onClick = onDismiss)
                     ) {
                         Text(cancelLabel)
                     }
                     Spacer(modifier = Modifier.width(16.dp))
-                    Button(onClick = onConfirm, enabled = !isBusy) {
+                    Button(
+                        onClick = onConfirm,
+                        enabled = !isBusy,
+                        modifier = Modifier.onTouchClick(enabled = !isBusy, onClick = onConfirm)
+                    ) {
                         if (isBusy) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
