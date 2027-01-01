@@ -5,23 +5,32 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -42,6 +51,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,6 +79,8 @@ import com.jagapathi.slidekick.data.PhotoQuality
 import com.jagapathi.slidekick.model.ImmichAssetDetailDto
 import com.jagapathi.slidekick.ui.components.UiText
 import com.jagapathi.slidekick.ui.components.asString
+import com.jagapathi.slidekick.ui.components.isCompactWidth
+import com.jagapathi.slidekick.ui.components.onTouchClick
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
 
 internal sealed interface AssetDetailState {
@@ -121,10 +133,12 @@ internal fun PhotoActionBar(
         Modifier
     }
 
+    val isCompact = isCompactWidth()
     Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .horizontalScroll(rememberScrollState())
             .focusGroup()
             .focusRestorer(firstActionFocus)
     ) {
@@ -194,6 +208,7 @@ internal fun SlideshowControlsBar(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .horizontalScroll(rememberScrollState())
             .focusGroup()
             .focusRestorer(pauseFocus)
     ) {
@@ -305,7 +320,9 @@ internal fun StackStrip(
                             focusedContainerColor = Color.White,
                             focusedContentColor = Color.Black
                         ),
-                        modifier = Modifier.focusRequester(retryFocus)
+                        modifier = Modifier
+                            .focusRequester(retryFocus)
+                            .onTouchClick(onClick = onRetry)
                     ) {
                         Text(stringResource(R.string.retry))
                     }
@@ -374,6 +391,7 @@ internal fun StackStrip(
                                             onSelectAsset(item)
                                         }
                                     }
+                                    .onTouchClick { onSelectAsset(item) }
                             ) {
                                 Box(modifier = Modifier.fillMaxSize()) {
                                     AsyncImage(
@@ -442,13 +460,29 @@ internal fun AssetInfoDrawer(
     val people = remember(detail) { detail?.let(AssetExifFormatter::formatPeopleNames) }
     val description = exif?.description?.trim()?.takeIf { it.isNotEmpty() }
 
+    val isCompact = isCompactWidth()
+    val drawerWidthModifier = if (isCompact) {
+        Modifier
+            .fillMaxWidth(0.92f)
+            .widthIn(max = DrawerWidth)
+    } else {
+        Modifier.width(DrawerWidth)
+    }
+
     Column(
         modifier = modifier
-            .width(DrawerWidth)
+            .then(drawerWidthModifier)
             .fillMaxHeight()
             .background(DrawerBackground)
             .border(width = 1.dp, color = Color.White.copy(alpha = 0.12f))
-            .padding(start = 24.dp, end = 48.dp, top = 28.dp, bottom = 28.dp)
+            .pointerInput(Unit) { detectTapGestures {} }
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
+            .padding(
+                start = if (isCompact) 16.dp else 24.dp,
+                end = if (isCompact) 16.dp else 48.dp,
+                top = if (isCompact) 16.dp else 28.dp,
+                bottom = if (isCompact) 16.dp else 28.dp
+            )
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown &&
                     (event.key == Key.DirectionLeft || event.key == Key.Info || event.key == Key.Menu)
@@ -480,7 +514,9 @@ internal fun AssetInfoDrawer(
                     focusedContainerColor = Color.White,
                     focusedContentColor = Color.Black
                 ),
-                modifier = Modifier.focusRequester(closeFocus)
+                modifier = Modifier
+                    .focusRequester(closeFocus)
+                    .onTouchClick(onClick = onClose)
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_close),
@@ -615,18 +651,20 @@ internal fun AssetInfoDrawer(
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.85f)
                         )
+                        val retryAction = {
+                            // Move focus back to Close before the Retry button unmounts into Loading.
+                            closeFocus.tryRequestFocus()
+                            onRetry()
+                        }
                         Button(
-                            onClick = {
-                                // Move focus back to Close before the Retry button unmounts into Loading.
-                                closeFocus.tryRequestFocus()
-                                onRetry()
-                            },
+                            onClick = retryAction,
                             colors = ButtonDefaults.colors(
                                 containerColor = Color.White.copy(alpha = 0.16f),
                                 contentColor = Color.White,
                                 focusedContainerColor = Color.White,
                                 focusedContentColor = Color.Black
-                            )
+                            ),
+                            modifier = Modifier.onTouchClick(onClick = retryAction)
                         ) {
                             Text(stringResource(R.string.retry))
                         }
@@ -692,6 +730,7 @@ internal fun ViewerActionPill(
     modifier: Modifier = Modifier,
     highlighted: Boolean = false
 ) {
+    val isCompact = isCompactWidth()
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(24.dp)),
@@ -702,12 +741,15 @@ internal fun ViewerActionPill(
             focusedContainerColor = Color.White,
             focusedContentColor = Color.Black
         ),
-        modifier = modifier
+        modifier = modifier.onTouchClick(onClick = onClick)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp),
+            modifier = Modifier.padding(
+                horizontal = if (isCompact) 12.dp else 16.dp,
+                vertical = 10.dp
+            )
         ) {
             Icon(
                 painter = painterResource(icon),

@@ -86,6 +86,7 @@ class TimelineViewModel @AssistedInject constructor(
     }
 
     private val months = MutableStateFlow<Months>(Months.Loading)
+    private val columnCount = MutableStateFlow(TimelineDefaults.Columns)
     private val refreshRequests = MutableStateFlow(0)
     // Lock order is strictly refreshLock -> monthLoadsLock whenever both are held.
     private val refreshLock = Any()
@@ -98,11 +99,18 @@ class TimelineViewModel @AssistedInject constructor(
     private var lastLoadCompletedAtMillis: Long? = null
     private var refreshJob: Job? = null
 
+    fun setColumns(columns: Int) {
+        val coerced = columns.coerceAtLeast(1)
+        if (columnCount.value != coerced) {
+            columnCount.value = coerced
+        }
+    }
+
     val state: StateFlow<TimelineUiState> = run {
         var lastLayout: TimelineLayout? = null
         var lastLoadId: Int? = null
-        months
-            .mapLatest { months ->
+        combine(months, columnCount) { currentMonths, cols -> currentMonths to cols }
+            .mapLatest { (months, cols) ->
                 when (months) {
                     Months.Loading -> {
                         lastLayout = null
@@ -116,7 +124,7 @@ class TimelineViewModel @AssistedInject constructor(
                     }
                     is Months.Loaded -> {
                         val previous = if (months.loadId == lastLoadId) lastLayout else null
-                        val layout = TimelineLayout(months.months, TimelineDefaults.Columns, previous = previous)
+                        val layout = TimelineLayout(months.months, cols, previous = previous)
                         lastLayout = layout
                         lastLoadId = months.loadId
                         TimelineUiState.Ready(layout, months.loadId, months.apiBaseUrl)

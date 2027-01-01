@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -131,13 +132,20 @@ fun PinEntryDialog(
         else -> errorMessage
     }
 
+    val isCompact = isCompactWidth()
     Dialog(
         onDismissRequest = { if (!isBusy) onDismiss() },
-        properties = DialogProperties(dismissOnBackPress = !isBusy, dismissOnClickOutside = !isBusy)
+        properties = DialogProperties(
+            dismissOnBackPress = !isBusy,
+            dismissOnClickOutside = !isBusy,
+            usePlatformDefaultWidth = false
+        )
     ) {
         Surface(
             modifier = Modifier
-                .width(380.dp)
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 380.dp)
+                .fillMaxWidth()
                 .wrapContentHeight()
                 .onPreviewKeyEvent { event ->
                     val digit = event.key.toDigitOrNull()
@@ -216,6 +224,7 @@ fun PinEntryDialog(
                 PinKeypad(
                     enabled = keypadEnabled,
                     canErase = keypadEnabled && pin.isNotEmpty(),
+                    compact = isCompact,
                     firstDigitFocus = firstDigitFocus,
                     onDigit = ::appendDigit,
                     onClear = { clearPin(moveFocusToKeypad = true) },
@@ -237,7 +246,9 @@ fun PinEntryDialog(
                         OutlinedButton(
                             onClick = onForgotPin,
                             enabled = !isBusy,
-                            modifier = Modifier.focusRequester(fallbackFocus)
+                            modifier = Modifier
+                                .focusRequester(fallbackFocus)
+                                .onTouchClick(enabled = !isBusy, onClick = onForgotPin)
                         ) {
                             Text(stringResource(R.string.pin_forgot))
                         }
@@ -245,11 +256,11 @@ fun PinEntryDialog(
                     OutlinedButton(
                         onClick = onDismiss,
                         enabled = !isBusy,
-                        modifier = if (onForgotPin == null) {
+                        modifier = (if (onForgotPin == null) {
                             Modifier.focusRequester(fallbackFocus)
                         } else {
                             Modifier
-                        }
+                        }).onTouchClick(enabled = !isBusy, onClick = onDismiss)
                     ) {
                         Text(stringResource(R.string.cancel))
                     }
@@ -343,6 +354,7 @@ private fun PinDots(enteredCount: Int, isError: Boolean) {
 private fun PinKeypad(
     enabled: Boolean,
     canErase: Boolean,
+    compact: Boolean,
     firstDigitFocus: FocusRequester,
     onDigit: (Char) -> Unit,
     onClear: () -> Unit,
@@ -355,10 +367,11 @@ private fun PinKeypad(
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp)) {
                 row.forEach { digit ->
                     KeypadButton(
                         enabled = enabled,
+                        compact = compact,
                         onClick = { onDigit(digit) },
                         modifier = if (digit == '1') Modifier.focusRequester(firstDigitFocus) else Modifier
                     ) {
@@ -367,14 +380,14 @@ private fun PinKeypad(
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            KeypadButton(enabled = canErase, onClick = onClear) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp)) {
+            KeypadButton(enabled = canErase, compact = compact, onClick = onClear) {
                 Text(text = stringResource(R.string.pin_clear), style = MaterialTheme.typography.labelLarge)
             }
-            KeypadButton(enabled = enabled, onClick = { onDigit('0') }) {
+            KeypadButton(enabled = enabled, compact = compact, onClick = { onDigit('0') }) {
                 Text(text = "0", style = MaterialTheme.typography.titleLarge)
             }
-            KeypadButton(enabled = canErase, onClick = onBackspace) {
+            KeypadButton(enabled = canErase, compact = compact, onClick = onBackspace) {
                 Icon(
                     painter = painterResource(R.drawable.ic_backspace),
                     contentDescription = stringResource(R.string.pin_backspace),
@@ -389,10 +402,12 @@ private fun PinKeypad(
 @Composable
 private fun KeypadButton(
     enabled: Boolean,
+    compact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val buttonWidth = if (compact) 76.dp else 88.dp
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -406,10 +421,12 @@ private fun KeypadButton(
             disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
         ),
-        modifier = modifier.size(width = 88.dp, height = 46.dp)
+        modifier = modifier
+            .size(width = buttonWidth, height = 46.dp)
+            .onTouchClick(enabled = enabled, onClick = onClick)
     ) {
         Box(
-            modifier = Modifier.size(width = 88.dp, height = 46.dp),
+            modifier = Modifier.size(width = buttonWidth, height = 46.dp),
             contentAlignment = Alignment.Center
         ) {
             content()

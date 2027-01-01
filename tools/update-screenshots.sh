@@ -81,8 +81,17 @@ if [ "$OUTPUT_DIR" = "$ROOT_DIR/docs/screenshots" ]; then
         src="$OUTPUT_DIR/${FASTLANE_SHOTS[$i]}.jpg"
         if [ -f "$src" ]; then
             cp "$src" "$FASTLANE_IMAGES/tvScreenshots/${n}.jpg"
-            cp "$src" "$FASTLANE_IMAGES/phoneScreenshots/${n}.jpg"
         fi
     done
-    echo "Synced Fastlane screenshots under $FASTLANE_IMAGES"
+
+    echo "Rendering portrait phone screenshots into $FASTLANE_IMAGES/phoneScreenshots..."
+    ./gradlew :app:testDebugUnitTest \
+        --tests "com.jagapathi.slidekick.screenshots.PhoneScreenshotGenerator" \
+        -Dslidekick.generateScreenshots=true \
+        -Dslidekick.screenshots.serverUrl="http://127.0.0.1:$PORT" \
+        -Dslidekick.screenshots.outputDir="$FASTLANE_IMAGES/phoneScreenshots" \
+        --rerun-tasks
+
+    echo "Synced Fastlane TV and phone screenshots under $FASTLANE_IMAGES"
+    ls -lh "$FASTLANE_IMAGES/phoneScreenshots"/*.jpg
 fi

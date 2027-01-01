@@ -77,6 +77,8 @@ import com.jagapathi.slidekick.ui.components.UiText
 import com.jagapathi.slidekick.ui.components.asString
 import com.jagapathi.slidekick.ui.components.clipDrawing
 import com.jagapathi.slidekick.ui.components.columnFocus
+import com.jagapathi.slidekick.ui.components.isCompactWidth
+import com.jagapathi.slidekick.ui.components.onTouchClick
 import com.jagapathi.slidekick.ui.components.requestFocusWithRetry
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -112,8 +114,10 @@ fun AssetResultGrid(
     loadAssetInfo: (suspend (assetId: String) -> com.jagapathi.slidekick.model.ImmichAssetDetailDto)? = null,
     loadStack: (suspend (stackId: String) -> List<TimelineAsset>)? = null
 ) {
-    val columns = TimelineDefaults.Columns
-    val rowCount = remember(assets.size) { (assets.size + columns - 1) / columns }
+    val isCompact = isCompactWidth()
+    val columns = if (isCompact) TimelineDefaults.CompactColumns else TimelineDefaults.Columns
+    val horizontalPadding = if (isCompact) TimelineDefaults.CompactHorizontalPadding else TimelineDefaults.HorizontalPadding
+    val rowCount = remember(assets.size, columns) { (assets.size + columns - 1) / columns }
     val cacheWindow = remember { LazyLayoutCacheWindow(ahead = ResultCacheWindowAhead, behind = ResultCacheWindowBehind) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -129,9 +133,9 @@ fun AssetResultGrid(
     val density = LocalDensity.current
     val initialWindowWidthPx = LocalWindowInfo.current.containerSize.width
     var containerWidthPx by remember { mutableIntStateOf(initialWindowWidthPx) }
-    val tileSize = remember(containerWidthPx, density) {
+    val tileSize = remember(containerWidthPx, density, horizontalPadding, columns) {
         val available = with(density) {
-            containerWidthPx - TimelineDefaults.HorizontalPadding.roundToPx() * 2 -
+            containerWidthPx - horizontalPadding.roundToPx() * 2 -
                 TimelineDefaults.TileSpacing.roundToPx() * (columns - 1)
         }
         val px = (available / columns).coerceAtLeast(1)
@@ -155,7 +159,7 @@ fun AssetResultGrid(
     val focusColor = colorScheme.onSurface
     val focusBorder = remember(focusColor) { BorderStroke(ResultTileFocusBorderWidth, focusColor) }
     val gridRows by rememberUpdatedState(
-        remember(assets.size) { flatAssetGridRows(assets.size, columns) }
+        remember(assets.size, columns) { flatAssetGridRows(assets.size, columns) }
     )
     val columnFocus = remember {
         ColumnFocus(isScrolling = { listState.isScrollInProgress }) { gridRows }
@@ -216,10 +220,10 @@ fun AssetResultGrid(
                 state = listState,
                 cacheWindow = cacheWindow,
                 contentPadding = PaddingValues(
-                    start = TimelineDefaults.HorizontalPadding,
-                    end = TimelineDefaults.HorizontalPadding,
+                    start = horizontalPadding,
+                    end = horizontalPadding,
                     top = 8.dp,
-                    bottom = TimelineDefaults.HorizontalPadding
+                    bottom = horizontalPadding
                 ),
                 verticalArrangement = Arrangement.spacedBy(TimelineDefaults.TileSpacing),
                 modifier = Modifier
@@ -237,7 +241,7 @@ fun AssetResultGrid(
                 ) { rowIndex ->
                     val start = rowIndex * columns
                     val count = minOf(columns, assets.size - start)
-                    ResultTileRow {
+                    ResultTileRow(columns = columns) {
                         for (offset in 0 until count) {
                             val assetIndex = start + offset
                             val asset = assets[assetIndex]
@@ -306,17 +310,18 @@ fun AssetResultGrid(
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
-                                Button(
-                                    onClick = {
-                                        if (reauth) {
-                                            onSignInAgain()
-                                        } else {
-                                            if (currentAssets.isNotEmpty()) {
-                                                focusIndex(currentAssets.lastIndex)
-                                            }
-                                            onLoadMore()
+                                val loadMoreRetryAction = {
+                                    if (reauth) {
+                                        onSignInAgain()
+                                    } else {
+                                        if (currentAssets.isNotEmpty()) {
+                                            focusIndex(currentAssets.lastIndex)
                                         }
-                                    },
+                                        onLoadMore()
+                                    }
+                                }
+                                Button(
+                                    onClick = loadMoreRetryAction,
                                     colors = ButtonDefaults.colors(
                                         containerColor = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.15f),
                                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -324,7 +329,9 @@ fun AssetResultGrid(
                                         focusedContentColor = MaterialTheme.colorScheme.errorContainer
                                     ),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    modifier = Modifier.onFocusChanged { retryFocused = it.isFocused }
+                                    modifier = Modifier
+                                        .onFocusChanged { retryFocused = it.isFocused }
+                                        .onTouchClick(onClick = loadMoreRetryAction)
                                 ) {
                                     Text(
                                         text = stringResource(if (reauth) R.string.auth_sign_in_again else R.string.retry),
@@ -447,12 +454,12 @@ private fun ResultAssetTile(
 }
 
 @Composable
-private fun ResultTileRow(content: @Composable () -> Unit) {
-    Layout(content = content, measurePolicy = ResultTileRowMeasurePolicy)
+private fun ResultTileRow(columns: Int, content: @Composable () -> Unit) {
+    val measurePolicy = remember(columns) { resultTileRowMeasurePolicy(columns) }
+    Layout(content = content, measurePolicy = measurePolicy)
 }
 
-private val ResultTileRowMeasurePolicy = MeasurePolicy { measurables, constraints ->
-    val columns = TimelineDefaults.Columns
+private fun resultTileRowMeasurePolicy(columns: Int) = MeasurePolicy { measurables, constraints ->
     val spacing = TimelineDefaults.TileSpacing.roundToPx()
     val available = constraints.maxWidth - spacing * (columns - 1)
     val baseWidth = (available / columns).coerceAtLeast(0)

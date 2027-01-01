@@ -78,6 +78,8 @@ import com.jagapathi.slidekick.ui.components.asString
 import com.jagapathi.slidekick.ui.components.itemCount
 import com.jagapathi.slidekick.ui.components.TvBringIntoViewSpec
 import com.jagapathi.slidekick.ui.components.columnFocus
+import com.jagapathi.slidekick.ui.components.isCompactWidth
+import com.jagapathi.slidekick.ui.components.onTouchClick
 import com.jagapathi.slidekick.ui.components.requestFocusWithRetry
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
 import kotlinx.coroutines.flow.first
@@ -183,19 +185,23 @@ private fun AlbumsGrid(
     onAlbumFocused: () -> Unit,
     onAlbumClick: (albumId: String) -> Unit
 ) {
+    val isCompact = isCompactWidth()
+    val columns = if (isCompact) 2 else AlbumsDefaults.Columns
+    val horizontalPadding = if (isCompact) 16.dp else AlbumsDefaults.HorizontalPadding
+    val cardSpacing = if (isCompact) 14.dp else AlbumsDefaults.CardSpacing
     val cacheWindow = remember { LazyLayoutCacheWindow(ahead = 280.dp, behind = 140.dp) }
     val gridState = rememberLazyGridState()
     val currentOnAlbumFocused by rememberUpdatedState(onAlbumFocused)
-    val rows by rememberUpdatedState(remember(groups) { albumRows(groups, AlbumsDefaults.Columns) })
+    val rows by rememberUpdatedState(remember(groups, columns) { albumRows(groups, columns) })
     val columnFocus = remember { ColumnFocus(isScrolling = { gridState.isScrollInProgress }) { rows } }
     val density = LocalDensity.current
     val windowWidthPx = LocalWindowInfo.current.containerSize.width
-    val coverSize = remember(windowWidthPx, density) {
+    val coverSize = remember(windowWidthPx, density, horizontalPadding, cardSpacing, columns) {
         val available = with(density) {
-            windowWidthPx - AlbumsDefaults.HorizontalPadding.roundToPx() * 2 -
-                AlbumsDefaults.CardSpacing.roundToPx() * (AlbumsDefaults.Columns - 1)
+            windowWidthPx - horizontalPadding.roundToPx() * 2 -
+                cardSpacing.roundToPx() * (columns - 1)
         }
-        val px = (available / AlbumsDefaults.Columns).coerceAtLeast(1)
+        val px = (available / columns).coerceAtLeast(1)
         CoilSize(px, px)
     }
     val cardShape = ClickableSurfaceDefaults.shape(AlbumsDefaults.CoverShape)
@@ -228,16 +234,16 @@ private fun AlbumsGrid(
 
     CompositionLocalProvider(LocalBringIntoViewSpec provides TvBringIntoViewSpec) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(AlbumsDefaults.Columns),
+            columns = GridCells.Fixed(columns),
             state = gridState,
             cacheWindow = cacheWindow,
             contentPadding = PaddingValues(
-                start = AlbumsDefaults.HorizontalPadding,
-                end = AlbumsDefaults.HorizontalPadding,
-                bottom = AlbumsDefaults.HorizontalPadding
+                start = horizontalPadding,
+                end = horizontalPadding,
+                bottom = horizontalPadding
             ),
-            horizontalArrangement = Arrangement.spacedBy(AlbumsDefaults.CardSpacing),
-            verticalArrangement = Arrangement.spacedBy(AlbumsDefaults.CardSpacing),
+            horizontalArrangement = Arrangement.spacedBy(cardSpacing),
+            verticalArrangement = Arrangement.spacedBy(cardSpacing),
             modifier = Modifier
                 .fillMaxSize()
                 .focusRestorer()
@@ -325,6 +331,7 @@ private fun AlbumCard(
                 .aspectRatio(1f)
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .columnFocus(album.id, columnFocus)
+                .onTouchClick(onClick = onClick)
         ) {
             if (album.coverUrl != null) {
                 val context = LocalPlatformContext.current

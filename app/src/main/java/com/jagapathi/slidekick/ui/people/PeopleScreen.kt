@@ -64,6 +64,8 @@ import com.jagapathi.slidekick.R
 import com.jagapathi.slidekick.ui.components.ErrorMessage
 import com.jagapathi.slidekick.ui.components.TvBringIntoViewSpec
 import com.jagapathi.slidekick.ui.components.asString
+import com.jagapathi.slidekick.ui.components.isCompactWidth
+import com.jagapathi.slidekick.ui.components.onTouchClick
 import com.jagapathi.slidekick.ui.components.requestFocusWithRetry
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
 import kotlinx.coroutines.flow.first
@@ -169,17 +171,21 @@ private fun PeopleGrid(
     onPersonFocused: () -> Unit,
     onPersonClick: (personId: String) -> Unit
 ) {
+    val isCompact = isCompactWidth()
+    val columns = if (isCompact) 3 else PeopleDefaults.Columns
+    val horizontalPadding = if (isCompact) 16.dp else PeopleDefaults.HorizontalPadding
+    val cardSpacing = if (isCompact) 14.dp else PeopleDefaults.CardSpacing
     val cacheWindow = remember { LazyLayoutCacheWindow(ahead = 280.dp, behind = 140.dp) }
     val gridState = rememberLazyGridState()
     val currentOnPersonFocused by rememberUpdatedState(onPersonFocused)
     val density = LocalDensity.current
     val windowWidthPx = LocalWindowInfo.current.containerSize.width
-    val avatarSize = remember(windowWidthPx, density) {
+    val avatarSize = remember(windowWidthPx, density, horizontalPadding, cardSpacing, columns) {
         val available = with(density) {
-            windowWidthPx - PeopleDefaults.HorizontalPadding.roundToPx() * 2 -
-                PeopleDefaults.CardSpacing.roundToPx() * (PeopleDefaults.Columns - 1)
+            windowWidthPx - horizontalPadding.roundToPx() * 2 -
+                cardSpacing.roundToPx() * (columns - 1)
         }
-        val px = (available / PeopleDefaults.Columns).coerceAtLeast(1)
+        val px = (available / columns).coerceAtLeast(1)
         CoilSize(px, px)
     }
     val cardShape = ClickableSurfaceDefaults.shape(CircleShape)
@@ -212,18 +218,18 @@ private fun PeopleGrid(
 
     CompositionLocalProvider(LocalBringIntoViewSpec provides TvBringIntoViewSpec) {
         LazyVerticalGrid(
-            columns = GridCells.Fixed(PeopleDefaults.Columns),
+            columns = GridCells.Fixed(columns),
             state = gridState,
             cacheWindow = cacheWindow,
             contentPadding = PaddingValues(
-                start = PeopleDefaults.HorizontalPadding,
-                end = PeopleDefaults.HorizontalPadding,
+                start = horizontalPadding,
+                end = horizontalPadding,
                 // Room for the first row to grow when focused.
                 top = 16.dp,
-                bottom = PeopleDefaults.HorizontalPadding
+                bottom = horizontalPadding
             ),
-            horizontalArrangement = Arrangement.spacedBy(PeopleDefaults.CardSpacing),
-            verticalArrangement = Arrangement.spacedBy(PeopleDefaults.CardSpacing),
+            horizontalArrangement = Arrangement.spacedBy(cardSpacing),
+            verticalArrangement = Arrangement.spacedBy(cardSpacing),
             modifier = Modifier
                 .fillMaxSize()
                 .focusRestorer()
@@ -282,6 +288,7 @@ private fun PersonCard(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .onTouchClick(onClick = onClick)
         ) {
             PersonAvatar(person, imageSize = avatarSize)
         }

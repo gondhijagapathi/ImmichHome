@@ -88,6 +88,8 @@ import com.jagapathi.slidekick.ui.components.TvBringIntoViewSpec
 import com.jagapathi.slidekick.ui.components.asString
 import com.jagapathi.slidekick.ui.components.clipDrawing
 import com.jagapathi.slidekick.ui.components.columnFocus
+import com.jagapathi.slidekick.ui.components.isCompactWidth
+import com.jagapathi.slidekick.ui.components.onTouchClick
 import com.jagapathi.slidekick.ui.components.requestFocusWithRetry
 import com.jagapathi.slidekick.ui.components.tryRequestFocus
 import kotlinx.coroutines.delay
@@ -126,6 +128,11 @@ fun PhotoTimeline(
     val resolvedViewModel = viewModel ?: hiltViewModel<TimelineViewModel, TimelineViewModel.Factory>(
         key = "PhotoTimeline:$query"
     ) { factory -> factory.create(query) }
+    val isCompact = isCompactWidth()
+    val desiredColumns = if (isCompact) TimelineDefaults.CompactColumns else TimelineDefaults.Columns
+    LaunchedEffect(resolvedViewModel, desiredColumns) {
+        resolvedViewModel.setColumns(desiredColumns)
+    }
     val state by resolvedViewModel.state.collectAsStateWithLifecycle()
     val isRefreshing by resolvedViewModel.isRefreshing.collectAsStateWithLifecycle()
     val currentOnRefreshingChange by rememberUpdatedState(onRefreshingChange)
@@ -239,15 +246,19 @@ private fun TimelineContent(
 
     val imageLoader = remember(context) { SingletonImageLoader.get(context) }
     val density = LocalDensity.current
+    val isCompact = isCompactWidth()
+    val horizontalPadding = if (isCompact) TimelineDefaults.CompactHorizontalPadding else TimelineDefaults.HorizontalPadding
+    val scrubberWidth = if (isCompact) TimelineDefaults.CompactScrubberWidth else TimelineDefaults.ScrubberWidth
+    val columns = layout.columns
     val initialWindowWidthPx = LocalWindowInfo.current.containerSize.width
     var containerWidthPx by remember { mutableIntStateOf(initialWindowWidthPx) }
-    val tileSize = remember(containerWidthPx, density) {
+    val tileSize = remember(containerWidthPx, density, horizontalPadding, scrubberWidth, columns) {
         val available = with(density) {
-            containerWidthPx - TimelineDefaults.HorizontalPadding.roundToPx() -
-                TimelineDefaults.ScrubberWidth.roundToPx() -
-                TimelineDefaults.TileSpacing.roundToPx() * (TimelineDefaults.Columns - 1)
+            containerWidthPx - horizontalPadding.roundToPx() -
+                scrubberWidth.roundToPx() -
+                TimelineDefaults.TileSpacing.roundToPx() * (columns - 1)
         }
-        val px = (available / TimelineDefaults.Columns).coerceAtLeast(1)
+        val px = (available / columns).coerceAtLeast(1)
         CoilSize(px, px)
     }
 
@@ -341,7 +352,7 @@ private fun TimelineContent(
                 val startRow = (first - if (scrollingUp) prefetchAheadRows else PrefetchBehindRows).coerceAtLeast(0)
                 val endRow = (last + if (scrollingUp) PrefetchBehindRows else prefetchAheadRows)
                     .coerceAtMost(snapLayout.rows.lastIndex)
-                val desired = HashSet<String>(prefetchAheadRows * TimelineDefaults.Columns + TimelineDefaults.Columns)
+                val desired = HashSet<String>(prefetchAheadRows * snapLayout.columns + snapLayout.columns)
                 // Keep already-in-flight prefetches for rows that just scrolled into view; cancelling
                 // them would abort the shared DeDupeConcurrentRequestStrategy network call.
                 var keepInFlight: HashSet<String>? = null
@@ -466,9 +477,9 @@ private fun TimelineContent(
                 state = listState,
                 cacheWindow = cacheWindow,
                 contentPadding = PaddingValues(
-                    start = TimelineDefaults.HorizontalPadding,
-                    end = TimelineDefaults.ScrubberWidth,
-                    bottom = TimelineDefaults.HorizontalPadding
+                    start = horizontalPadding,
+                    end = scrubberWidth,
+                    bottom = horizontalPadding
                 ),
                 verticalArrangement = Arrangement.spacedBy(TimelineDefaults.TileSpacing),
                 modifier = Modifier
@@ -504,7 +515,7 @@ private fun TimelineContent(
                     when (val row = layout.rows[index]) {
                         is TimelineItem.MonthHeader -> MonthHeader(row.yearMonth, dateFormats)
                         is TimelineItem.DayHeader -> DayHeader(row.date, today, dateFormats)
-                        is TileRow -> TileRow {
+                        is TileRow -> TileRow(columns = columns) {
                             // Positional slots (no per-tile key()) so LazyColumn recycles all
                             // AssetTile layout and modifier nodes in place when reusing a row.
                             val tiles = row.tiles
@@ -538,6 +549,7 @@ private fun TimelineContent(
                 formats = dateFormats,
                 listState = listState,
                 itemOffset = itemOffset,
+                compact = isCompact,
                 onMonthPreview = { month ->
                     scope.launch { listState.scrollToItem(itemOffset + currentLayout.monthHeaderIndex(month)) }
                 },
@@ -556,7 +568,7 @@ private fun TimelineContent(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = TimelineDefaults.HorizontalPadding, vertical = 28.dp)
+                .padding(horizontal = horizontalPadding, vertical = if (isCompact) 16.dp else 28.dp)
         ) {
             var retryFocused by remember { mutableStateOf(false) }
             var displayedMonthError by remember { mutableStateOf(monthError) }
@@ -582,15 +594,16 @@ private fun TimelineContent(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
+                val monthRetryAction: () -> Unit = {
+                    if (reauthMonth) {
+                        onSignInAgain()
+                    } else {
+                        viewModel.retryFailedMonths()
+                        gridFocusRequester.tryRequestFocus()
+                    }
+                }
                 Button(
-                    onClick = {
-                        if (reauthMonth) {
-                            onSignInAgain()
-                        } else {
-                            viewModel.retryFailedMonths()
-                            gridFocusRequester.tryRequestFocus()
-                        }
-                    },
+                    onClick = monthRetryAction,
                     colors = ButtonDefaults.colors(
                         containerColor = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.15f),
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -598,7 +611,9 @@ private fun TimelineContent(
                         focusedContentColor = MaterialTheme.colorScheme.errorContainer
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    modifier = Modifier.onFocusChanged { retryFocused = it.isFocused }
+                    modifier = Modifier
+                        .onFocusChanged { retryFocused = it.isFocused }
+                        .onTouchClick(onClick = monthRetryAction)
                 ) {
                     Text(
                         stringResource(if (reauthMonth) R.string.auth_sign_in_again else R.string.retry),
@@ -642,6 +657,7 @@ private fun GridScrubber(
     formats: TimelineDateFormats,
     listState: LazyListState,
     itemOffset: Int,
+    compact: Boolean,
     onMonthPreview: (month: Int) -> Unit,
     onMonthSelected: (month: Int) -> Unit,
     onReturn: () -> Unit,
@@ -660,6 +676,7 @@ private fun GridScrubber(
         formats = formats,
         position = remember(position) { { position.value } },
         isScrolling = listState.isScrollInProgress,
+        compact = compact,
         onMonthPreview = onMonthPreview,
         onMonthSelected = onMonthSelected,
         onReturn = onReturn,
@@ -788,16 +805,16 @@ private fun buildThumbnailRequest(context: PlatformContext, thumbnailUrl: String
         .build()
 
 /**
- * Lays tiles out side by side in [TimelineDefaults.Columns] equal columns, sharing the width out as
+ * Lays tiles out side by side in [columns] equal columns, sharing the width out as
  * a grid does, so a short row lines up with full ones.
  */
 @Composable
-private fun TileRow(content: @Composable () -> Unit) {
-    Layout(content = content, measurePolicy = TileRowMeasurePolicy)
+private fun TileRow(columns: Int, content: @Composable () -> Unit) {
+    val measurePolicy = remember(columns) { tileRowMeasurePolicy(columns) }
+    Layout(content = content, measurePolicy = measurePolicy)
 }
 
-private val TileRowMeasurePolicy = MeasurePolicy { measurables, constraints ->
-    val columns = TimelineDefaults.Columns
+private fun tileRowMeasurePolicy(columns: Int) = MeasurePolicy { measurables, constraints ->
     val spacing = TimelineDefaults.TileSpacing.roundToPx()
     // Any pixels left over go to the first columns, one each, as in LazyVerticalGrid.
     val available = constraints.maxWidth - spacing * (columns - 1)
@@ -849,8 +866,11 @@ private val TileFocusGrowth = TimelineDefaults.TileSpacing - TileFocusBorderWidt
 
 internal object TimelineDefaults {
     const val Columns = 7
+    const val CompactColumns = 4
     val HorizontalPadding = 48.dp
+    val CompactHorizontalPadding = 12.dp
     val ScrubberWidth = 104.dp
+    val CompactScrubberWidth = 56.dp
     val TileSpacing = 6.dp
     val TileShape = RoundedCornerShape(4.dp)
 }

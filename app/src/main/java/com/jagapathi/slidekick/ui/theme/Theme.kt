@@ -37,17 +37,20 @@ private val LightMaterial3ColorScheme = material3LightColorScheme(
     tertiary = Pink40
 )
 
+@Composable
+internal fun AppTheme.isDarkTheme(): Boolean = when (this) {
+    AppTheme.System -> isSystemInDarkTheme()
+    AppTheme.Light -> false
+    AppTheme.Dark -> true
+}
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun SlidekickTheme(
     appTheme: AppTheme = AppTheme.System,
     content: @Composable () -> Unit,
 ) {
-    val isInDarkTheme = when (appTheme) {
-        AppTheme.System -> isSystemInDarkTheme()
-        AppTheme.Light -> false
-        AppTheme.Dark -> true
-    }
+    val isInDarkTheme = appTheme.isDarkTheme()
 
     // A few components (text fields, progress indicators, menus) only exist in the phone
     // Material3 library and read its theme, so give it the same palette as the TV theme.
