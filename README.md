@@ -289,14 +289,17 @@ write-only):
 - `SIGNING_KEYSTORE_PASSWORD` — keystore password
 - `SIGNING_KEY_ALIAS` — key alias inside the keystore
 - `SIGNING_KEY_PASSWORD` — *(optional)* key password if different from `SIGNING_KEYSTORE_PASSWORD`
+- `SERVICE_ACCOUNT_JSON` — Google Play Console service account JSON key (raw JSON or base64-encoded) with release permissions for `com.jagapathi.slidekick`
 
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, update [`CHANGELOG.md`](CHANGELOG.md),
    add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, and merge to `main`.
 2. Push a matching tag (`git tag v3.0 && git push origin v3.0`) or trigger **Actions → Release →
    Run workflow**. The workflow runs tests and lint, builds and signs both `Slidekick-<version>.apk`
    and `Slidekick-<version>.aab`, verifies their signatures (`apksigner` / `jarsigner`), computes
-   SHA-256 digests, uploads the APK to the GitHub Release, and attaches the `.aab` as a workflow
-   artifact on the Actions run for Google Play upload.
+   SHA-256 digests, uploads the APK to the GitHub Release, attaches the `.aab` as a workflow
+   artifact, and creates a **Draft** release on Google Play Console (defaulting to the `alpha`
+   closed testing track, with release notes staged from `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt`
+   and the R8 `mapping.txt` file attached; manual runs can override the track or skip Play upload).
 
 #### Local signed build
 
