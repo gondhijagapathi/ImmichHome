@@ -81,6 +81,7 @@ class SettingsViewModel @Inject constructor(
     val appVersionCode: Int = BuildConfig.VERSION_CODE
     val sourceCodeUrl: String = SOURCE_CODE_URL
     val privacyPolicyUrl: String = PRIVACY_POLICY_URL
+    val supportUrl: String = SUPPORT_URL
 
     private val _pinDialog = MutableStateFlow<SettingsPinDialog?>(null)
     val pinDialog: StateFlow<SettingsPinDialog?> = _pinDialog.asStateFlow()
@@ -495,6 +496,7 @@ class SettingsViewModel @Inject constructor(
     companion object {
         const val SOURCE_CODE_URL = "https://github.com/gondhijagapathi/Slidekick"
         const val PRIVACY_POLICY_URL = "https://gondhijagapathi.github.io/Slidekick/privacy/"
+        const val SUPPORT_URL = "https://buymeacoffee.com/jagapathi"
         private const val TAG = "SettingsViewModel"
     }
 }

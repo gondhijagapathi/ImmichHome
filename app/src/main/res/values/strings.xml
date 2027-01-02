@@ -291,4 +291,8 @@
     <string name="settings_privacy_policy_qr_title">Privacy policy</string>
     <string name="settings_privacy_policy_qr_subtitle">Scan with your phone to read Slidekick\'s privacy policy.</string>
     <string name="settings_privacy_policy_qr_content_description">QR code for the Slidekick privacy policy</string>
+    <string name="settings_support">Buy me a coffee</string>
+    <string name="settings_support_qr_title">Buy me a coffee</string>
+    <string name="settings_support_qr_subtitle">Slidekick is free and open source. Scan with your phone to support development on Buy Me a Coffee.</string>
+    <string name="settings_support_qr_content_description">QR code for the Slidekick Buy Me a Coffee page</string>
 </resources>
