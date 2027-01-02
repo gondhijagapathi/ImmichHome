@@ -11,10 +11,25 @@ on:
         required: false
         type: string
       publish:
-        description: 'Publish immediately (uncheck to leave as a Draft release)'
+        description: 'Publish GitHub Release immediately (uncheck to leave as a Draft release)'
         required: false
         default: false
         type: boolean
+      upload_to_play:
+        description: 'Create a Draft release in Google Play Console'
+        required: false
+        default: true
+        type: boolean
+      play_track:
+        description: 'Google Play Console track for the Draft release'
+        required: false
+        default: alpha
+        type: choice
+        options:
+          - alpha
+          - internal
+          - beta
+          - production
 
 permissions:
   contents: write
@@ -29,16 +44,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Validate signing secrets and resolve version
+      - name: Validate release secrets and resolve version
         id: meta
         env:
           INPUT_TAG: ${{ inputs.tag }}
           REF_NAME: ${{ github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_PUBLISH: ${{ inputs.publish }}
+          INPUT_UPLOAD_TO_PLAY: ${{ inputs.upload_to_play }}
+          INPUT_PLAY_TRACK: ${{ inputs.play_track }}
           HAS_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
           HAS_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD != '' }}
           HAS_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS != '' }}
+          HAS_PLAY_SERVICE_ACCOUNT: ${{ secrets.SERVICE_ACCOUNT_JSON != '' }}
         run: |
           set -euo pipefail
           if [ "$HAS_KEYSTORE" != "true" ] || [ "$HAS_PASSWORD" != "true" ] || [ "$HAS_ALIAS" != "true" ]; then
@@ -52,12 +70,33 @@ jobs:
             exit 1
           fi
 
+          VERSION_CODE=$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/\1/p' app/build.gradle.kts | head -n 1)
+          if [ -z "$VERSION_CODE" ]; then
+            echo "::error::Could not extract versionCode from app/build.gradle.kts"
+            exit 1
+          fi
+
+          PACKAGE_NAME=$(sed -nE 's/^[[:space:]]*applicationId[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*$/\1/p' app/build.gradle.kts | head -n 1)
+          if [ -z "$PACKAGE_NAME" ]; then
+            echo "::error::Could not extract applicationId from app/build.gradle.kts"
+            exit 1
+          fi
+
           if [ "$EVENT_NAME" = "push" ]; then
             TAG="$REF_NAME"
             SHOULD_PUBLISH="true"
+            UPLOAD_TO_PLAY="true"
+            PLAY_TRACK="alpha"
           else
             TAG="${INPUT_TAG:-v${VERSION_NAME}}"
             SHOULD_PUBLISH="$INPUT_PUBLISH"
+            UPLOAD_TO_PLAY="${INPUT_UPLOAD_TO_PLAY:-true}"
+            PLAY_TRACK="${INPUT_PLAY_TRACK:-alpha}"
+          fi
+
+          if [ "$UPLOAD_TO_PLAY" = "true" ] && [ "$HAS_PLAY_SERVICE_ACCOUNT" != "true" ]; then
+            echo "::error::Missing SERVICE_ACCOUNT_JSON secret required to create a Google Play Console draft release. Configure SERVICE_ACCOUNT_JSON under Settings -> Secrets and variables -> Actions, or uncheck upload_to_play for manual runs."
+            exit 1
           fi
 
           EXPECTED_TAG="v${VERSION_NAME}"
@@ -67,10 +106,14 @@ jobs:
           fi
 
           echo "version=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "package_name=$PACKAGE_NAME" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "apk_name=Slidekick-${VERSION_NAME}.apk" >> "$GITHUB_OUTPUT"
           echo "aab_name=Slidekick-${VERSION_NAME}.aab" >> "$GITHUB_OUTPUT"
           echo "publish=$SHOULD_PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "upload_to_play=$UPLOAD_TO_PLAY" >> "$GITHUB_OUTPUT"
+          echo "play_track=$PLAY_TRACK" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v6
         with:
@@ -223,6 +266,67 @@ jobs:
             gh release create "$TAG" "$APK_NAME" "${FLAGS[@]}"
           fi
 
-      - name: Clean up decoded keystore
+      - name: Prepare Google Play release inputs
+        id: play_meta
+        if: steps.meta.outputs.upload_to_play == 'true'
+        env:
+          SERVICE_ACCOUNT_JSON: ${{ secrets.SERVICE_ACCOUNT_JSON }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          SA_PATH="${RUNNER_TEMP}/play-service-account.json"
+          if printf '%s' "$SERVICE_ACCOUNT_JSON" | jq -e 'type == "object"' > /dev/null 2>&1; then
+            printf '%s' "$SERVICE_ACCOUNT_JSON" > "$SA_PATH"
+          elif printf '%s' "$SERVICE_ACCOUNT_JSON" | tr -d '[:space:]' | base64 --decode 2>/dev/null | jq -e 'type == "object"' > /dev/null 2>&1; then
+            printf '%s' "$SERVICE_ACCOUNT_JSON" | tr -d '[:space:]' | base64 --decode > "$SA_PATH"
+          else
+            echo "::error::SERVICE_ACCOUNT_JSON secret is neither valid JSON nor base64-encoded JSON."
+            exit 1
+          fi
+          chmod 600 "$SA_PATH"
+
+          WHATSNEW_DIR="${RUNNER_TEMP}/play-whatsnew"
+          rm -rf "$WHATSNEW_DIR"
+          mkdir -p "$WHATSNEW_DIR"
+          NOTES_COUNT=0
+          for locale_dir in fastlane/metadata/android/*; do
+            [ -d "$locale_dir" ] || continue
+            locale=$(basename "$locale_dir")
+            changelog="${locale_dir}/changelogs/${VERSION_CODE}.txt"
+            if [ -f "$changelog" ]; then
+              cp "$changelog" "${WHATSNEW_DIR}/whatsnew-${locale}"
+              NOTES_COUNT=$((NOTES_COUNT + 1))
+              echo "Staged Play release notes for ${locale} from ${changelog}"
+            fi
+          done
+
+          if [ "$NOTES_COUNT" -gt 0 ]; then
+            echo "whatsnew_dir=$WHATSNEW_DIR" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No fastlane changelog found for versionCode ${VERSION_CODE}; creating Play draft release without release notes."
+            echo "whatsnew_dir=" >> "$GITHUB_OUTPUT"
+          fi
+
+          MAPPING_FILE="app/build/outputs/mapping/release/mapping.txt"
+          if [ -s "$MAPPING_FILE" ]; then
+            echo "mapping_file=$MAPPING_FILE" >> "$GITHUB_OUTPUT"
+          else
+            echo "mapping_file=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create draft release in Google Play Console
+        if: steps.meta.outputs.upload_to_play == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: ${{ runner.temp }}/play-service-account.json
+          packageName: ${{ steps.meta.outputs.package_name }}
+          releaseFiles: ${{ steps.meta.outputs.aab_name }}
+          releaseName: ${{ steps.meta.outputs.version }}
+          tracks: ${{ steps.meta.outputs.play_track }}
+          status: draft
+          whatsNewDirectory: ${{ steps.play_meta.outputs.whatsnew_dir }}
+          mappingFile: ${{ steps.play_meta.outputs.mapping_file }}
+
+      - name: Clean up release credentials
         if: always()
-        run: rm -f "${RUNNER_TEMP}/release.keystore"
+        run: rm -rf "${RUNNER_TEMP}/release.keystore" "${RUNNER_TEMP}/play-service-account.json" "${RUNNER_TEMP}/play-whatsnew"
