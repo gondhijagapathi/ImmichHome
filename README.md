@@ -9,6 +9,7 @@ hardware.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Android TV 9+](https://img.shields.io/badge/Android%20TV-9%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jagapathi)
 
 > Slidekick is an unofficial, community-made client. It is not affiliated with or endorsed by the
 > Immich project. Outside of signing in and out, it only reads from your server: it never uploads,
@@ -380,6 +381,13 @@ Bug reports, translations, ideas, and pull requests are welcome! See
   ported from its MIT-licensed reference implementation.
 - [StockSnap](https://stocksnap.io) and its photographers, for the CC0 photos in the screenshots.
 - See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for open-source dependency notices.
+
+## Support
+
+Slidekick is free and open source. If you find it useful and would like to support development, you
+can [buy me a coffee](https://buymeacoffee.com/jagapathi):
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jagapathi)
 
 ## License
 
