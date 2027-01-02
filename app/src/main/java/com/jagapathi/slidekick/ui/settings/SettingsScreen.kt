@@ -132,6 +132,7 @@ fun SettingsScreen(
     var showCustomHeadersDialog by remember { mutableStateOf(false) }
     var showSourceCodeDialog by remember { mutableStateOf(false) }
     var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
+    var showSupportDialog by remember { mutableStateOf(false) }
     var systemDreamSettingsError by remember { mutableStateOf(false) }
 
     val categoryFocusRequesters = remember { SettingsCategory.entries.associateWith { FocusRequester() } }
@@ -140,12 +141,14 @@ fun SettingsScreen(
     val previewButtonFocus = remember { FocusRequester() }
     val sourceCodeButtonFocus = remember { FocusRequester() }
     val privacyPolicyButtonFocus = remember { FocusRequester() }
+    val supportButtonFocus = remember { FocusRequester() }
     var previousHasPin by remember { mutableStateOf(activeProfile?.hasPin) }
     var pendingPinRefocus by remember { mutableStateOf(false) }
     var hadScreensaverPreview by remember { mutableStateOf(false) }
     var hadCustomHeadersDialog by remember { mutableStateOf(false) }
     var hadSourceCodeDialog by remember { mutableStateOf(false) }
     var hadPrivacyPolicyDialog by remember { mutableStateOf(false) }
+    var hadSupportDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { categoryFocusRequesters.getValue(selectedCategory).tryRequestFocus() }
     LaunchedEffect(selectedCategory) {
@@ -157,7 +160,11 @@ fun SettingsScreen(
         }
     }
     BackHandler(
-        enabled = screensaverPreview == null && !showCustomHeadersDialog && !showSourceCodeDialog && !showPrivacyPolicyDialog,
+        enabled = screensaverPreview == null &&
+            !showCustomHeadersDialog &&
+            !showSourceCodeDialog &&
+            !showPrivacyPolicyDialog &&
+            !showSupportDialog,
         onBack = onBackClick
     )
 
@@ -213,6 +220,20 @@ fun SettingsScreen(
                 if (!privacyPolicyButtonFocus.tryRequestFocus()) {
                     withFrameNanos { }
                     privacyPolicyButtonFocus.tryRequestFocus()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(showSupportDialog, selectedCategory) {
+        if (showSupportDialog) {
+            hadSupportDialog = true
+        } else if (hadSupportDialog) {
+            hadSupportDialog = false
+            if (selectedCategory == SettingsCategory.About) {
+                if (!supportButtonFocus.tryRequestFocus()) {
+                    withFrameNanos { }
+                    supportButtonFocus.tryRequestFocus()
                 }
             }
         }
@@ -326,10 +347,12 @@ fun SettingsScreen(
                     sourceCodeUrl = viewModel.sourceCodeUrl,
                     sourceCodeButtonFocus = sourceCodeButtonFocus,
                     privacyPolicyButtonFocus = privacyPolicyButtonFocus,
+                    supportButtonFocus = supportButtonFocus,
                     onTestConnection = viewModel::runConnectionDiagnostics,
                     onClearCache = viewModel::clearPhotoCache,
                     onShowSourceCodeQr = { showSourceCodeDialog = true },
-                    onShowPrivacyPolicyQr = { showPrivacyPolicyDialog = true }
+                    onShowPrivacyPolicyQr = { showPrivacyPolicyDialog = true },
+                    onShowSupportQr = { showSupportDialog = true }
                 )
             }
         }
@@ -518,6 +541,16 @@ fun SettingsScreen(
             url = viewModel.privacyPolicyUrl,
             qrContentDescription = stringResource(R.string.settings_privacy_policy_qr_content_description),
             onDismiss = { showPrivacyPolicyDialog = false }
+        )
+    }
+
+    if (showSupportDialog) {
+        QrLinkDialog(
+            title = stringResource(R.string.settings_support_qr_title),
+            subtitle = stringResource(R.string.settings_support_qr_subtitle),
+            url = viewModel.supportUrl,
+            qrContentDescription = stringResource(R.string.settings_support_qr_content_description),
+            onDismiss = { showSupportDialog = false }
         )
     }
 }
@@ -1110,10 +1143,12 @@ private fun AboutAndDiagnosticsSettings(
     sourceCodeUrl: String,
     sourceCodeButtonFocus: FocusRequester,
     privacyPolicyButtonFocus: FocusRequester,
+    supportButtonFocus: FocusRequester,
     onTestConnection: () -> Unit,
     onClearCache: () -> Unit,
     onShowSourceCodeQr: () -> Unit,
-    onShowPrivacyPolicyQr: () -> Unit
+    onShowPrivacyPolicyQr: () -> Unit,
+    onShowSupportQr: () -> Unit
 ) {
     val listState = rememberLazyListState()
     val hasDiagResult = activeProfile != null && diagnosticsState is DiagnosticsUiState.Completed
@@ -1337,6 +1372,15 @@ private fun AboutAndDiagnosticsSettings(
                 iconRes = R.drawable.ic_qr_code,
                 onClick = onShowPrivacyPolicyQr,
                 modifier = Modifier.focusRequester(privacyPolicyButtonFocus)
+            )
+        }
+
+        item(key = "support") {
+            SettingsActionOption(
+                label = stringResource(R.string.settings_support),
+                iconRes = R.drawable.ic_qr_code,
+                onClick = onShowSupportQr,
+                modifier = Modifier.focusRequester(supportButtonFocus)
             )
         }
     }

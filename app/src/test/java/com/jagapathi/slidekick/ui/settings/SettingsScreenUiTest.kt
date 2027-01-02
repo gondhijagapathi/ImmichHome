@@ -143,5 +143,15 @@ class SettingsScreenUiTest {
         composeRule.waitUntil(timeoutMillis = 3_000L) {
             composeRule.onAllNodes(hasText("Close")).fetchSemanticsNodes().isEmpty()
         }
+
+        aboutList.performScrollToNode(hasText("Buy me a coffee"))
+        composeRule.onNodeWithText("Buy me a coffee").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithContentDescription("QR code for the Slidekick Buy Me a Coffee page")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(SettingsViewModel.SUPPORT_URL).assertIsDisplayed()
+        composeRule.onNodeWithText("Close").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(timeoutMillis = 3_000L) {
+            composeRule.onAllNodes(hasText("Close")).fetchSemanticsNodes().isEmpty()
+        }
     }
 }
